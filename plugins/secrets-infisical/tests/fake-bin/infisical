@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Stand-in for the infisical CLI in tests. Never talks to Infisical.
+
+State lives in $SANE_FAKE_STATE/values.json ({"KEY": "value"}); every call's
+argv (and whether INFISICAL_TOKEN was present, never the token) is appended to
+$SANE_FAKE_STATE/calls.jsonl. `secrets` prints the values as JSON; `run`
+starts the command directly with the values added to its environment.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+state = Path(os.environ["SANE_FAKE_STATE"])
+values_file = state / "values.json"
+args = sys.argv[1:]
+record = {"argv": args, "token": bool(os.environ.get("INFISICAL_TOKEN"))}
+
+if os.environ.get("SANE_FAKE_FAIL"):
+    with (state / "calls.jsonl").open("a") as log:
+        log.write(json.dumps(record) + "\n")
+    print("error: unauthorized", file=sys.stderr)
+    sys.exit(1)
+
+values = json.loads(values_file.read_text())
+with (state / "calls.jsonl").open("a") as log:
+    log.write(json.dumps(record) + "\n")
+if args[:1] == ["secrets"]:
+    if os.environ.get("SANE_FAKE_BAD_JSON"):
+        print("not json")
+    else:
+        rows = [
+            {"secretKey": k, "secretValue": v, "type": "shared", "secretPath": "/"}
+            for k, v in values.items()
+        ]
+        print(json.dumps(rows, indent=2))
+elif args[:1] == ["run"]:
+    command = args[args.index("--") + 1 :]
+    env = dict(os.environ)
+    env.update(values)
+    os.execvpe(command[0], command, env)
+else:
+    sys.exit(2)

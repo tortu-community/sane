@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Stand-in for the ksm CLI in tests. Never talks to Keeper.
+
+State lives in $SANE_FAKE_STATE/records.json
+([{"uid": ..., "title": ..., "fields": {"password": ...}}]); every call's argv
+(and whether KSM_CONFIG was present, never its value) is appended to
+$SANE_FAKE_STATE/calls.jsonl. `exec` swaps keeper://<record>/field/<name>
+values for the field and starts the command, as ksm exec does.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+state = Path(os.environ["SANE_FAKE_STATE"])
+args = sys.argv[1:]
+with (state / "calls.jsonl").open("a") as log:
+    log.write(json.dumps({"argv": args, "config": bool(os.environ.get("KSM_CONFIG"))}) + "\n")
+
+if os.environ.get("SANE_FAKE_FAIL"):
+    print("error: could not load the client configuration", file=sys.stderr)
+    sys.exit(1)
+records = json.loads((state / "records.json").read_text())
+
+
+def split_record(notation):
+    record, i = [], 0
+    while i < len(notation):
+        if notation[i] == "\\" and i + 1 < len(notation):
+            record.append(notation[i + 1])
+            i += 2
+        elif notation[i] == "/":
+            return "".join(record), notation[i + 1 :]
+        else:
+            record.append(notation[i])
+            i += 1
+    return "".join(record), ""
+
+
+if args[:2] == ["secret", "list"]:
+    if os.environ.get("SANE_FAKE_BAD_JSON"):
+        print("not json")
+    else:
+        rows = [{"uid": r["uid"], "title": r["title"], "record_type": "login"} for r in records]
+        print(json.dumps(rows, indent=2))
+elif args[:1] == ["exec"]:
+    env = dict(os.environ)
+    for key, value in os.environ.items():
+        if not value.startswith("keeper://"):
+            continue
+        record, selector = split_record(value.removeprefix("keeper://"))
+        kind, _, field = selector.partition("/")
+        match = [r for r in records if record in (r["uid"], r["title"])]
+        if kind != "field" or len(match) != 1 or field not in match[0]["fields"]:
+            print(f"error: can't resolve the reference in {key}", file=sys.stderr)
+            sys.exit(1)
+        env[key] = match[0]["fields"][field]
+    command = args[args.index("--") + 1 :]
+    os.execvpe(command[0], command, env)
+else:
+    sys.exit(2)

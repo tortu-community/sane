@@ -27,6 +27,11 @@ manifest field, or contract surface is MAJOR).
   hands the app's keys to [fnox](https://fnox.jdx.dev) by jdx (MIT), which
   reaches about 25 secrets managers. Sane runs it with its daemon off and
   refuses keys that would keep a copy on disk (sync cache, `as_file`).
+- **Five native providers**, each a pinned plugin: Bitwarden Secrets Manager
+  (`bitwarden`, through `bws run`), Google Cloud Secret Manager (`google`),
+  the OS keychain (`keychain`, through Python `keyring`; laptops only),
+  Infisical (`infisical`) and Keeper Secrets Manager (`keeper`, through
+  `ksm exec`). Bitwarden, Infisical and Keeper are read-only for now.
 - New apps git-ignore `.sane/secrets/`, where provider plugins are installed.
 
 ### Changed

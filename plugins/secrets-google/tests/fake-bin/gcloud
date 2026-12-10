@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Stand-in for the gcloud CLI in tests. Never talks to Google.
+
+State lives in $SANE_FAKE_STATE/secrets.json:
+    {"<secret id>": {"created": "<time>", "versions": [{"value": "...", "state": "ENABLED"}]}}
+Version N is versions[N-1]. Every call's argv and stdin are appended to
+$SANE_FAKE_STATE/calls.jsonl.
+
+Switches, for tests: SANE_FAKE_FAIL=<word> fails any call whose argv holds that
+word ("all" fails every call); SANE_FAKE_DENY=<secret id> answers that secret
+with PERMISSION_DENIED; SANE_FAKE_NO_ACCOUNT and SANE_FAKE_NO_PROJECT empty
+the account list and the configured project; SANE_FAKE_STUCK=<n> fails
+disabling version n.
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+state = Path(os.environ["SANE_FAKE_STATE"])
+store_file = state / "secrets.json"
+argv = sys.argv[1:]
+reads_stdin = "--data-file=-" in argv
+stdin = sys.stdin.read() if reads_stdin else ""
+with (state / "calls.jsonl").open("a") as log:
+    log.write(json.dumps({"argv": argv, "stdin": stdin}) + "\n")
+
+fail = os.environ.get("SANE_FAKE_FAIL", "")
+if fail and (fail == "all" or fail in argv):
+    print("ERROR: (gcloud) stand-in failure", file=sys.stderr)
+    sys.exit(1)
+
+args = [a for a in argv if not a.startswith("--project=")]
+flags = dict(a[2:].split("=", 1) for a in args if a.startswith("--") and "=" in a)
+words = [a for a in args if not a.startswith("--")]
+secrets = json.loads(store_file.read_text()) if store_file.exists() else {}
+
+
+def save():
+    store_file.write_text(json.dumps(secrets))
+
+
+def not_found(name):
+    print(f"ERROR: (gcloud) NOT_FOUND: Secret [{name}] not found or has no versions.", file=sys.stderr)
+    sys.exit(1)
+
+
+def resource(name):
+    return f"projects/123456789/secrets/{name}"
+
+
+if words[:2] == ["auth", "list"]:
+    if not os.environ.get("SANE_FAKE_NO_ACCOUNT"):
+        print("dev@example.com")
+elif words[:3] == ["config", "get-value", "project"]:
+    if os.environ.get("SANE_FAKE_NO_PROJECT"):
+        print("(unset)", file=sys.stderr)
+    else:
+        print("fake-project")
+elif words[:2] == ["secrets", "list"]:
+    print(json.dumps([{"name": resource(n), "createTime": s["created"]} for n, s in secrets.items()]))
+elif words[:2] == ["secrets", "describe"]:
+    if words[2] not in secrets:
+        not_found(words[2])
+    print(resource(words[2]))
+elif words[:2] == ["secrets", "create"]:
+    if words[2] in secrets:
+        sys.exit(1)
+    secrets[words[2]] = {"created": "2026-12-10T00:00:00Z", "versions": []}
+    if reads_stdin:
+        secrets[words[2]]["versions"].append({"value": stdin, "state": "ENABLED"})
+    save()
+elif words[:3] == ["secrets", "versions", "access"]:
+    name = flags["secret"]
+    if name == os.environ.get("SANE_FAKE_DENY"):
+        print(f"ERROR: (gcloud) PERMISSION_DENIED: Permission denied on [{name}].", file=sys.stderr)
+        sys.exit(1)
+    enabled = [v for v in secrets.get(name, {}).get("versions", []) if v["state"] == "ENABLED"]
+    if not enabled:
+        not_found(name)
+    sys.stdout.write(enabled[-1]["value"])
+elif words[:3] == ["secrets", "versions", "add"]:
+    if words[3] not in secrets:
+        not_found(words[3])
+    secrets[words[3]]["versions"].append({"value": stdin, "state": "ENABLED"})
+    save()
+elif words[:3] == ["secrets", "versions", "list"]:
+    if words[3] not in secrets:
+        not_found(words[3])
+    versions = secrets[words[3]]["versions"]
+    print(
+        json.dumps(
+            [
+                {"name": f"{resource(words[3])}/versions/{i}", "state": v["state"]}
+                for i, v in reversed(list(enumerate(versions, 1)))
+            ]
+        )
+    )
+elif words[:3] == ["secrets", "versions", "disable"]:
+    name, number = flags["secret"], int(words[3])
+    if number == int(os.environ.get("SANE_FAKE_STUCK", "0")):
+        sys.exit(1)
+    secrets[name]["versions"][number - 1]["state"] = "DISABLED"
+    save()
+else:
+    print(f"ERROR: (gcloud) stand-in doesn't know {words}", file=sys.stderr)
+    sys.exit(2)
