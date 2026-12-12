@@ -1,6 +1,6 @@
 # sane.build: the public page for Sane, served by an unprivileged nginx behind
 # Blackbird's Traefik (it owns 80/443 and ACME), like the other sites there.
-# Deploy is an ops PR in tortu-internal/ops-digitalocean; Blackbird runs it.
+# Deploy is an ops PR in 78V-ops/ops-hosted; Blackbird runs it.
 # From a checkout of this folder on the droplet:
 #   docker compose -p sanesite up -d
 #   curl -fsS https://sane.build/health
@@ -12,7 +12,8 @@ name: sanesite
 
 services:
   web:
-    image: nginxinc/nginx-unprivileged:1.28-alpine
+    # pinned by digest (the one Blackbird runs); move it with a PR, never a floating tag
+    image: nginxinc/nginx-unprivileged:1.28-alpine@sha256:7377697a821c131a924a7105fafbe7414db4e9fcc77a6f08f776f33f141ec3f8
     restart: unless-stopped
     read_only: true
     tmpfs:

@@ -24,7 +24,7 @@ visible, there's a skip link, and motion respects `prefers-reduced-motion`.
 
 ## Deploy
 
-Deploys go through an ops pull request in `tortu-internal/ops-digitalocean`,
+Deploys go through an ops pull request in `78V-ops/ops-hosted`,
 which Doug merges and Blackbird runs. That PR copies this folder to
 `/srv/sites/sane.build/site/` on the droplet and runs
 `docker compose -p sanesite up -d` there, then checks
