@@ -7,7 +7,7 @@
 
 # Sane
 
-**A sound base for small web apps.** Sign-in, groups, roles, plugins, demo mode
+**A sound base for web apps.** Sign-in, groups, roles, plugins, demo mode
 and security checks come built in, so each app writes only what makes it different.
 
 [![Licence: Apache-2.0](https://img.shields.io/github/license/tortu-community/sane)](LICENSE)
