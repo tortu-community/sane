@@ -23,6 +23,10 @@ manifest field, or contract surface is MAJOR).
   (signed in, items present, key files in the right place) without showing a
   value.
 - **`sane doctor`** knows a provider pinned in `[tool.sane.secrets]`.
+- **fnox bridge provider** (`plugins/secrets-fnox`, `SECRETS_PROVIDER=fnox`):
+  hands the app's keys to [fnox](https://fnox.jdx.dev) by jdx (MIT), which
+  reaches about 25 secrets managers. Sane runs it with its daemon off and
+  refuses keys that would keep a copy on disk (sync cache, `as_file`).
 - New apps git-ignore `.sane/secrets/`, where provider plugins are installed.
 
 ## [2.0.0] — tagged `cli/v2.0.0` when this branch merges

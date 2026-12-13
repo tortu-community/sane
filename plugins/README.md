@@ -79,6 +79,7 @@ only when the app pins them in `[tool.sane.secrets]`. See
 |---|---|---|
 | [`secrets-kit/`](./secrets-kit/) | none (test helper) | The conformance kit every provider runs: fails a provider whose canary value leaks |
 | [`secrets-sops/`](./secrets-sops/) | `sops` | An encrypted file opened with SOPS and age; no account needed. **Has code** (`sane-secrets-sops` 0.1.0) |
+| [`secrets-fnox/`](./secrets-fnox/) | `fnox` | A bridge to about 25 managers through fnox, with its daemon and sync cache kept off. **Has code** (`sane-secrets-fnox` 0.1.0) |
 
 `socials` moved in as a snapshot (its `.git` folder dropped). The old `harvester` plugin was retired; what Quarry and the other Datamine plugins take from it is in [`quarry/docs/Harvester_Carryover.md`](./quarry/docs/Harvester_Carryover.md).
 

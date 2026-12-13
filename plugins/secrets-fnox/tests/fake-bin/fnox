@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Stand-in for the fnox CLI in tests. Never a real backend.
+
+State lives in $SANE_FAKE_STATE/values.json ({"KEY": "value"}); every call's
+argv, stdin, FNOX_DAEMON and working directory are appended to
+$SANE_FAKE_STATE/calls.jsonl. With $SANE_FAKE_FAIL set, every call prints all
+the stored values to stdout and stderr and fails, so a test can prove the
+provider never relays fnox's output.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+state = Path(os.environ["SANE_FAKE_STATE"])
+values_file = state / "values.json"
+args = sys.argv[1:]
+
+flags = {}
+i = 0
+while i < len(args) and args[i].startswith("-"):
+    if args[i] in ("--config", "--profile", "-c", "-P"):
+        flags[args[i]] = args[i + 1]
+        i += 2
+    else:
+        flags[args[i]] = True
+        i += 1
+sub, rest = (args[i], args[i + 1 :]) if i < len(args) else ("", [])
+stdin = sys.stdin.read() if sub == "set" else ""
+with (state / "calls.jsonl").open("a") as log:
+    record = {
+        "argv": args,
+        "stdin": stdin,
+        "daemon": os.environ.get("FNOX_DAEMON"),
+        "cwd": os.getcwd(),
+    }
+    log.write(json.dumps(record) + "\n")
+
+values = json.loads(values_file.read_text())
+if os.environ.get("SANE_FAKE_FAIL"):
+    print(" ".join(values.values()))
+    print(" ".join(values.values()), file=sys.stderr)
+    sys.exit(1)
+
+if sub == "get":
+    if rest[0] in values:
+        print(values[rest[0]])
+elif sub == "check":
+    pass
+elif sub == "set":
+    values[rest[0]] = stdin.strip()
+    values_file.write_text(json.dumps(values))
+elif sub == "exec":
+    cut = rest.index("--")
+    only = []
+    for j, arg in enumerate(rest[:cut]):
+        if arg == "--only":
+            only += rest[j + 1].split(",")
+    command = rest[cut + 1 :]
+    env = {**os.environ, **{k: values[k] for k in only if k in values}}
+    os.execvpe(command[0], command, env)
+else:
+    sys.exit(2)

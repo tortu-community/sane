@@ -180,8 +180,9 @@ In `.env`, set `APP_ENV=prod` and pick where the secrets come from:
   `sane-core-prod-<key name>` (field `credential`), e.g.
   `sane-core-prod-secret-key`, when a command starts; nothing is written to
   disk.
-- **Another provider** (`SECRETS_PROVIDER=sops`, for an encrypted file, or
-  any provider plugin): install the plugin into `.sane/secrets`, pin it in
+- **Another provider** (`SECRETS_PROVIDER=sops`, for an encrypted file,
+  `SECRETS_PROVIDER=fnox`, for one of the managers fnox reaches, or any
+  provider plugin): install the plugin into `.sane/secrets`, pin it in
   `[tool.sane.secrets]` and set its settings, as
   [docs/SECRETS_PROVIDERS.md](../docs/SECRETS_PROVIDERS.md) and the plugin's
   README say. Run `scripts/with-secrets.sh --check` before deploying.

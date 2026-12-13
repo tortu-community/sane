@@ -13,6 +13,7 @@ members = [
     "sane-core",
     "sane-plugin-costs",
     "sane-plugin-maps",
+    "sane-secrets-fnox",
     "sane-secrets-kit",
     "sane-secrets-sops",
     "sane-workspace",
@@ -2033,6 +2034,29 @@ dev = [
     { name = "pytest-asyncio", specifier = ">=0.24.0" },
     { name = "pytest-cov", specifier = ">=6.0.0" },
     { name = "ruff", specifier = ">=0.8.0" },
+]
+
+[[package]]
+name = "sane-secrets-fnox"
+version = "0.1.0"
+source = { editable = "plugins/secrets-fnox" }
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "ruff" },
+    { name = "sane-secrets-kit" },
+]
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=8.3.0" },
+    { name = "pytest-cov", specifier = ">=6.0.0" },
+    { name = "ruff", specifier = ">=0.8.0" },
+    { name = "sane-secrets-kit", editable = "plugins/secrets-kit" },
 ]
 
 [[package]]

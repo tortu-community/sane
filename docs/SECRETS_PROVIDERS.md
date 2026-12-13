@@ -10,6 +10,7 @@ more are plugins you install and pin.
 | `env` | built in | yes (`.env`) | ships in every app |
 | `1password` | built in | no | ships in every app |
 | `sops` | [`sane-secrets-sops`](../plugins/secrets-sops/) | no (encrypted file) | plugin |
+| `fnox` | [`sane-secrets-fnox`](../plugins/secrets-fnox/) | no (daemon off, sync cache and `as_file` refused) | plugin; a bridge to about 25 managers through [fnox](https://fnox.jdx.dev) |
 
 Check that a provider is ready, without seeing any value:
 
