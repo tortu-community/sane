@@ -80,6 +80,11 @@ only when the app pins them in `[tool.sane.secrets]`. See
 | [`secrets-kit/`](./secrets-kit/) | none (test helper) | The conformance kit every provider runs: fails a provider whose canary value leaks |
 | [`secrets-sops/`](./secrets-sops/) | `sops` | An encrypted file opened with SOPS and age; no account needed. **Has code** (`sane-secrets-sops` 0.1.0) |
 | [`secrets-fnox/`](./secrets-fnox/) | `fnox` | A bridge to about 25 managers through fnox, with its daemon and sync cache kept off. **Has code** (`sane-secrets-fnox` 0.1.0) |
+| [`secrets-bitwarden/`](./secrets-bitwarden/) | `bitwarden` | Bitwarden Secrets Manager through `bws`; read-only. **Has code** (`sane-secrets-bitwarden` 0.1.0) |
+| [`secrets-google/`](./secrets-google/) | `google` | Google Cloud Secret Manager through `gcloud`. **Has code** (`sane-secrets-google` 0.1.0) |
+| [`secrets-keychain/`](./secrets-keychain/) | `keychain` | The OS keychain through Python `keyring`; laptops only. **Has code** (`sane-secrets-keychain` 0.1.0) |
+| [`secrets-infisical/`](./secrets-infisical/) | `infisical` | Infisical through its CLI; read-only for now. **Has code** (`sane-secrets-infisical` 0.1.0) |
+| [`secrets-keeper/`](./secrets-keeper/) | `keeper` | Keeper Secrets Manager through `ksm`; read-only. **Has code** (`sane-secrets-keeper` 0.1.0) |
 
 `socials` moved in as a snapshot (its `.git` folder dropped). The old `harvester` plugin was retired; what Quarry and the other Datamine plugins take from it is in [`quarry/docs/Harvester_Carryover.md`](./quarry/docs/Harvester_Carryover.md).
 

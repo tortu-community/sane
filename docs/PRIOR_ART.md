@@ -95,6 +95,8 @@ point-in-zone and route checks, and uses
 | Secrets providers chosen by a switch, one interface over many stores | [Dapr secret stores](https://docs.dapr.io/developing-applications/building-blocks/secrets/), [External Secrets Operator](https://external-secrets.io), `op run` | `scripts/secrets/run.py`, [docs/SECRETS_PROVIDERS.md](SECRETS_PROVIDERS.md) |
 | Encrypted values, readable names, the key kept apart | [SOPS](https://github.com/getsops/sops) (MPL-2.0, called as a command) with [age](https://github.com/FiloSottile/age); [dotenvx](https://dotenvx.com) | `plugins/secrets-sops` |
 | One config naming a backend per key, many managers behind one command | [fnox](https://github.com/jdx/fnox) by jdx (MIT, called as a command) | `plugins/secrets-fnox` |
+| Each manager's own CLI starts the app with its values (`op run` style) | [`bws run`](https://bitwarden.com/help/secrets-manager-cli/) (Bitwarden SDK licence, called as a command), [`infisical run`](https://github.com/Infisical/infisical) (MIT), [`ksm exec`](https://github.com/Keeper-Security/secrets-manager) (MIT), [gcloud](https://cloud.google.com/sdk) (Apache-2.0) | `plugins/secrets-bitwarden`, `secrets-infisical`, `secrets-keeper`, `secrets-google` |
+| One Python API over the OS keychains | [keyring](https://github.com/jaraco/keyring) by jaraco (MIT) | `plugins/secrets-keychain` |
 | Plugin discovery by entry points | [Python packaging](https://packaging.python.org/en/latest/specifications/entry-points/), as pytest and Flask use it | `sane_core/plugins/loader.py` |
 | One command to start an app | `create-next-app`, `rails new` | `sane init` |
 | Changelog format | [Keep a Changelog](https://keepachangelog.com), [towncrier](https://towncrier.readthedocs.io) | `core/CHANGELOG.md` |

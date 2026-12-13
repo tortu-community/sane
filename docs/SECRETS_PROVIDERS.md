@@ -11,6 +11,11 @@ more are plugins you install and pin.
 | `1password` | built in | no | ships in every app |
 | `sops` | [`sane-secrets-sops`](../plugins/secrets-sops/) | no (encrypted file) | plugin |
 | `fnox` | [`sane-secrets-fnox`](../plugins/secrets-fnox/) | no (daemon off, sync cache and `as_file` refused) | plugin; a bridge to about 25 managers through [fnox](https://fnox.jdx.dev) |
+| `bitwarden` | [`sane-secrets-bitwarden`](../plugins/secrets-bitwarden/) | no | plugin; Bitwarden Secrets Manager through `bws`; read-only |
+| `google` | [`sane-secrets-google`](../plugins/secrets-google/) | no | plugin; Google Cloud Secret Manager through `gcloud` |
+| `keychain` | [`sane-secrets-keychain`](../plugins/secrets-keychain/) | no | plugin; the signed-in person's OS keychain through Python `keyring` (installed with it); laptops only |
+| `infisical` | [`sane-secrets-infisical`](../plugins/secrets-infisical/) | no (the CLI keeps its own offline copy) | plugin; Infisical through its CLI; read-only for now |
+| `keeper` | [`sane-secrets-keeper`](../plugins/secrets-keeper/) | no | plugin; Keeper Secrets Manager through `ksm`; read-only |
 
 Check that a provider is ready, without seeing any value:
 

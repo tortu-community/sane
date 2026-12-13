@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Stand-in for the bws CLI in tests. Never talks to Bitwarden.
+
+State lives in $SANE_FAKE_STATE/values.json ({"KEY": "value"}); every call's
+argv (and whether an access token was present, never the token) is appended to
+$SANE_FAKE_STATE/calls.jsonl. `run` behaves like bws run: it joins its
+arguments with spaces and hands the line to `sh -c`, with the values added.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+state = Path(os.environ["SANE_FAKE_STATE"])
+args = sys.argv[1:]
+with (state / "calls.jsonl").open("a") as log:
+    record = {
+        "argv": args,
+        "token": bool(os.environ.get("BWS_ACCESS_TOKEN")),
+        "server": os.environ.get("BWS_SERVER_URL", ""),
+    }
+    log.write(json.dumps(record) + "\n")
+
+if os.environ.get("SANE_FAKE_FAIL") or not os.environ.get("BWS_ACCESS_TOKEN"):
+    print("Error: invalid access token", file=sys.stderr)
+    sys.exit(1)
+values = json.loads((state / "values.json").read_text())
+extra = json.loads((state / "extra.json").read_text()) if (state / "extra.json").exists() else []
+secrets = [
+    {
+        "object": "secret",
+        "id": f"id-{key}",
+        "organizationId": "org-standin",
+        "projectId": "project-standin",
+        "key": key,
+        "value": value,
+        "note": "",
+        "creationDate": "2026-12-01T00:00:00Z",
+        "revisionDate": "2026-12-02T00:00:00Z",
+    }
+    for key, value in values.items()
+] + extra
+
+if args[:2] == ["secret", "list"]:
+    if os.environ.get("SANE_FAKE_BAD_JSON"):
+        print("not json")
+    else:
+        print(json.dumps(secrets, indent=2))
+elif args[:1] == ["run"]:
+    line = " ".join(args[args.index("--") + 1 :])
+    env = dict(os.environ)
+    env.update({s["key"]: s["value"] for s in secrets})
+    os.execvpe("sh", ["sh", "-c", line], env)
+else:
+    sys.exit(2)
