@@ -33,7 +33,7 @@ permissions:
 jobs:
   zap:
     name: ZAP
-    uses: ./.github/workflows/sec-zap.yml
+    uses: $/.github/workflows/sec-zap.yml
     with:
       backend-directory: core/backend
       frontend-directory: core/frontend
