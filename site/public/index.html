@@ -150,12 +150,11 @@
     <section id="start" class="band" aria-labelledby="start-title">
       <div class="wrap narrow">
         <h2 id="start-title">Get started</h2>
-        <p>Install the <code>sane</code> command with <a href="https://docs.astral.sh/uv/">uv</a>, then make an app:</p>
-<pre><code>uv tool install "git+https://github.com/tortu-community/sane#subdirectory=cli"
-sane init my-app</code></pre>
+        <p>Make an app with <a href="https://docs.astral.sh/uv/">uv</a>. The installer runs once and leaves nothing installed:</p>
+<pre><code>uvx --from "git+https://github.com/tortu-community/sane#subdirectory=cli" sane init my-app</code></pre>
         <p>
           <code>sane init</code> lays down the backend, the screens, the deploy files and the CI,
-          then <code>sane doctor</code> checks the result. Read
+          then <code>bin/sane doctor</code> checks the result. Read
           <a href="https://github.com/tortu-community/sane/blob/main/core/docs/BUILDING_ON_SANE.md">Building on Sane</a>
           for the full walk-through.
         </p>

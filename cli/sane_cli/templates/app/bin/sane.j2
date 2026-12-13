@@ -1,0 +1,21 @@
+#!/bin/sh
+# The sane command for this app, at the sane-cli that made it.
+#
+# It runs through uvx, so nothing has to be installed for your whole machine,
+# and it always matches this app. Use it from the app folder:
+#
+#   bin/sane doctor
+#   bin/sane upgrade --check
+#
+# To run another sane-cli, set SANE_CLI_SPEC to a uv source for it, e.g.
+#   SANE_CLI_SPEC="git+https://github.com/tortu-community/sane@cli/v2.1.0#subdirectory=cli" bin/sane doctor
+set -eu
+
+spec="${SANE_CLI_SPEC:-{{ sane_cli_spec }}}"
+
+if ! command -v uvx >/dev/null 2>&1; then
+  echo "bin/sane needs uv: https://docs.astral.sh/uv/getting-started/installation/" >&2
+  exit 127
+fi
+
+exec uvx --from "$spec" sane "$@"

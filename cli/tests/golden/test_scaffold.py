@@ -29,6 +29,7 @@ CONTEXT = {
     "sane_core_version": "1.0.0",
     "sane_cli_version": "2.0.0",
     "scaffolded_at": "2026-07-03T12:00:00+00:00",
+    "sane_cli_spec": "git+https://github.com/tortu-community/sane@cli/v2.0.0#subdirectory=cli",
     **PIN_CONTEXT,
 }
 
@@ -73,6 +74,7 @@ def test_canonical_s0002_tree_present(rendered):
         "deploy",
         "scripts/with-secrets.sh",
         "scripts/secrets/run.py",
+        "bin/sane",
         "docs",
         ".specify",
         "CHANGELOG.md",

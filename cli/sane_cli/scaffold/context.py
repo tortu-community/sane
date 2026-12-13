@@ -23,6 +23,8 @@ from sane_cli.pin import (
     SANE_CORE_PIN,
     SANE_CORE_SUBDIR,
     SANE_CORE_TAG_PREFIX,
+    CliSource,
+    sane_cli_source,
 )
 
 __all__ = [
@@ -84,12 +86,15 @@ def build_context(
     hostname: str,
     *,
     now: datetime | None = None,
+    cli_source: CliSource | None = None,
 ) -> dict[str, Any]:
     """Build the full render context from validated inputs.
 
     Derived values: ``env_prefix`` is the uppercased prefix (Constitution
     §VI.6), ``dev_hostname`` is ``<prefix>.localhost`` (Constitution §III.4),
     ``scaffolded_at`` is an ISO 8601 timestamp with offset (data-model §1).
+    ``sane_cli_spec`` is where this sane-cli came from (pin.sane_cli_source),
+    which the app's ``bin/sane`` runs.
     """
     app_name = validate_app_name(app_name)
     prefix = validate_prefix(prefix)
@@ -106,5 +111,6 @@ def build_context(
         "sane_core_version": SANE_CORE_PIN,
         "sane_cli_version": __version__,
         "scaffolded_at": timestamp.isoformat(),
+        "sane_cli_spec": (cli_source or sane_cli_source(__version__)).spec,
         **PIN_CONTEXT,
     }

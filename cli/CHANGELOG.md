@@ -33,6 +33,16 @@ manifest field, or contract surface is MAJOR).
   Infisical (`infisical`) and Keeper Secrets Manager (`keeper`, through
   `ksm exec`). Bitwarden, Infisical and Keeper are read-only for now.
 - New apps git-ignore `.sane/secrets/`, where provider plugins are installed.
+- **`sane init` is Sane's installer, and each app gets `bin/sane`.** Run
+  once with `uvx --from "git+https://github.com/tortu-community/sane#subdirectory=cli"
+  sane init my-app`, nothing stays installed. The new `bin/sane` in every app
+  runs the exact sane-cli that made it (the commit a git install recorded, or
+  the `cli/v<version>` tag) through uvx; `SANE_CLI_SPEC` overrides it. At the
+  end of a one-shot run on a terminal, `init` offers to install `sane` for the
+  whole machine (default no; skipped when another `sane` is on the PATH), and
+  `--install-cli` / `--no-install-cli` decide without asking. The split follows
+  the Laravel installer and `artisan`, `django-admin` and `manage.py`, and
+  `create-next-app`.
 
 ### Changed
 

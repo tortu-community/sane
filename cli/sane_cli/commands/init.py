@@ -4,6 +4,10 @@ Three prompts (prefix, hostname, where secrets live), a seven-step checklist,
 all-or-nothing execution: any failure leaves the target directory absent or
 empty (FR-014/015). Once the scaffold stands, .env is written for the chosen
 secrets provider and each secret is walked through (scaffold/secrets.py).
+
+``sane init`` doubles as Sane's installer: run once through uvx, it leaves
+nothing installed, and the app's ``bin/sane`` is the day-to-day command. The
+last step offers to install ``sane`` for the machine (scaffold/cli_install.py).
 """
 
 from __future__ import annotations
@@ -14,13 +18,16 @@ from datetime import datetime
 from pathlib import Path
 
 import typer
+from rich.markup import escape
 from rich.panel import Panel
 
+from sane_cli import __version__
 from sane_cli import manifest as manifest_mod
 from sane_cli.console import print_sane_cli_error, stdout
 from sane_cli.errors import SaneCliError, ScaffoldError
+from sane_cli.pin import sane_cli_source
+from sane_cli.scaffold import cli_install, devserver, installer, render, smoke
 from sane_cli.scaffold import context as context_mod
-from sane_cli.scaffold import devserver, installer, render, smoke
 from sane_cli.scaffold import secrets as secrets_mod
 from sane_cli.scaffold.transaction import Phase, ScaffoldTransaction, check_target
 
@@ -208,6 +215,13 @@ def init_command(
     op_vault: str | None = typer.Option(
         None, "--op-vault", help="1Password vault ID, with --secrets 1password."
     ),
+    install_cli: bool | None = typer.Option(
+        None,
+        "--install-cli/--no-install-cli",
+        help="Install the sane command for this machine afterwards, or don't, without "
+        "asking. Default: ask at the end of a one-shot uvx run on a terminal, when no "
+        "other sane command is on the PATH; the app's bin/sane works either way.",
+    ),
 ) -> None:
     """Scaffold a new Sane app in APP: canonical tree, pinned sane-core, hello-world boot.
 
@@ -294,8 +308,11 @@ def init_command(
         )
         if notices:
             summary += "\n\n" + "\n".join(f"[dim]{notice}[/dim]" for notice in notices)
-        summary += f"\n\n[bold]Next steps:[/bold]\n  cd {target} && ./scripts/dev.sh\n  sane doctor"
+        summary += (
+            f"\n\n[bold]Next steps:[/bold]\n  cd {target} && ./scripts/dev.sh\n  bin/sane doctor"
+        )
         stdout.print(Panel(summary, title="[bold green]Scaffold complete[/bold green]"))
+        _offer_cli_install(install_cli)
     except SaneCliError as exc:
         print_sane_cli_error(exc)
         raise typer.Exit(exc.exit_code) from exc
@@ -309,3 +326,36 @@ def _run_step(number: int, fn, target: Path) -> None:
 def _run_named_step(number: int, fn) -> None:
     _step(number, PHASES[number - 1])
     fn()
+
+
+def _offer_cli_install(install_cli: bool | None) -> None:
+    """The opt-in last step: install ``sane`` for the machine (default no).
+
+    Asked only on a terminal, from a one-shot uvx run, with no other ``sane``
+    on the PATH; ``--install-cli`` / ``--no-install-cli`` decide without asking.
+    The app is complete by now, so a failed install is a notice, not an error.
+    """
+    if install_cli is False:
+        return
+    if install_cli is None:
+        if not _stdin_is_tty() or not cli_install.should_offer():
+            return
+        stdout.print(cli_install.EXPLANATION)
+        if not typer.confirm(cli_install.QUESTION, default=False):
+            stdout.print("[dim]Skipped. bin/sane works without it.[/dim]")
+            return
+    source = sane_cli_source(__version__)
+    ok, detail = cli_install.install(source)
+    if ok:
+        stdout.print(
+            "[green]Installed the sane command[/green] (uv tool install). If your shell "
+            "can't find it, run: uv tool update-shell"
+        )
+        return
+    stdout.print(
+        f"[yellow]Couldn't install the sane command:[/yellow] {escape(detail)}\n"
+        "The app is fine, and bin/sane works without it. To try again:\n"
+        f'  uv tool install "{source.spec}"',
+        markup=True,
+        highlight=False,
+    )

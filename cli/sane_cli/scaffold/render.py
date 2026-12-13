@@ -7,7 +7,8 @@ Rules:
 - Path segments named ``dot.<rest>`` become ``.<rest>`` (packaging-inert
   dotfiles: ``dot.gitignore`` -> ``.gitignore``).
 - Path segments may be templated (``{{app_name}}``-style directory names).
-- Rendered ``*.sh`` files are marked executable.
+- Rendered ``*.sh`` files, and every file under a top-level ``bin/``, are
+  marked executable.
 """
 
 from __future__ import annotations
@@ -103,7 +104,7 @@ def render_tree(tree_name: str, dest: Path, context: dict[str, Any]) -> list[Pat
         else:
             target.write_bytes(entry.read_bytes())
 
-        if target.suffix == ".sh":
+        if target.suffix == ".sh" or (len(dest_parts) > 1 and dest_parts[0] == "bin"):
             target.chmod(target.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
         written.append(target)
     return written

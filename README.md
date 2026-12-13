@@ -45,17 +45,13 @@ app = create_sane_app(title="My app", extra_routers=[jobs])
 
 You need Python 3.11 or 3.12, [uv](https://docs.astral.sh/uv/), Node (LTS), pnpm, git and Docker (for Postgres).
 
-Install the `sane` command:
+Make an app. This runs Sane's installer once, straight from the repo, and leaves nothing installed. It asks for an app prefix, a production hostname and where the app's keys live:
 
 ```bash
-uv tool install "git+https://github.com/tortu-community/sane#subdirectory=cli"
+uvx --from "git+https://github.com/tortu-community/sane#subdirectory=cli" sane init my-app
 ```
 
-Make an app (it asks for an app prefix and a production hostname):
-
-```bash
-sane init my-app
-```
+At the end it offers to install the `sane` command for your whole machine. The default is no: each app's `bin/sane` runs the version that made it.
 
 Start it: Postgres in Docker, the API on :8000 and the screens on :3000.
 
@@ -66,13 +62,13 @@ cd my-app && scripts/dev.sh
 Check that it's healthy and pinned:
 
 ```bash
-sane doctor
+bin/sane doctor
 ```
 
 <details>
 <summary>Other ways in</summary>
 
-- **With pipx** instead of uv: `pipx install "git+https://github.com/tortu-community/sane#subdirectory=cli"`
+- **Install the `sane` command first**, then `sane init my-app`: `uv tool install "git+https://github.com/tortu-community/sane#subdirectory=cli"`, or the same with `pipx install`
 - **Move an existing app onto Sane:** [`core/docs/REFACTORING_ONTO_SANE.md`](core/docs/REFACTORING_ONTO_SANE.md)
 - **The full walk-through** (manifest, migrations, shared CI, upgrades): [`core/docs/BUILDING_ON_SANE.md`](core/docs/BUILDING_ON_SANE.md)
 - **Work on Sane itself:** [`core/docs/SETUP.md`](core/docs/SETUP.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md)

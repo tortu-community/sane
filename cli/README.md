@@ -29,9 +29,30 @@ package and one command. Apps scaffolded before the rename carry
 `sane_cli_version`, and new scaffolds write the new name. Historical specs keep
 their original paths (`specs/001-sane-base-cli/`).
 
-## Install
+## Run it once, or install it
 
-No release or tag exists for the monorepo yet. Install from the repo:
+`sane init` is Sane's installer. Run it once with uvx and nothing stays
+installed:
+
+```bash
+uvx --from "git+https://github.com/tortu-community/sane#subdirectory=cli" sane init my-app
+```
+
+Every app it makes gets `bin/sane`, a small script that runs the exact
+sane-cli that made the app (the git commit uvx installed, or the
+`cli/v<version>` tag), through uvx. Day to day, from the app folder:
+
+```bash
+bin/sane doctor
+bin/sane upgrade --check
+```
+
+`SANE_CLI_SPEC` points `bin/sane` at another sane-cli for one run.
+
+At the end of a one-shot run on a terminal, `init` offers to install `sane`
+for your whole machine (default no; skipped when another `sane` is already on
+your PATH). `--install-cli` installs it without asking, `--no-install-cli`
+never asks. Or install it yourself first:
 
 ```bash
 uv tool install "git+https://github.com/tortu-community/sane#subdirectory=cli"
@@ -40,10 +61,16 @@ uv tool install "git+https://github.com/tortu-community/sane#subdirectory=cli"
 sane --version    # sane-cli 2.0.0
 ```
 
+The split follows the Laravel installer and `artisan`, `django-admin
+startproject` and `manage.py`, and `create-next-app` and the project's own
+`next`: a one-time installer, then a command that lives with the app.
+
 Prerequisites for `init`: Python 3.11+, `git`, `uv`, `node` (LTS), `pnpm` on
 PATH (`mkcert` optional — enables dev HTTPS, HTTP fallback otherwise).
 
 ## The commands
+
+Shown as `sane`; in an app, `bin/sane` takes the same commands.
 
 ```bash
 sane init myapp                 # two prompts → booting, doctor-clean app
@@ -81,7 +108,7 @@ a remedy for every non-OK row. Exit code gates CI:
 
 ```yaml
 - name: Sane app health gate
-  run: sane doctor    # non-zero exit on any FAIL row
+  run: bin/sane doctor    # non-zero exit on any FAIL row
 ```
 
 **`set-hostname <new-hostname>`** — the guarded rename path for the identity

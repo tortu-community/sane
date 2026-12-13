@@ -19,6 +19,7 @@ CONTEXT = {
     "sane_core_version": "0.1.0",
     "sane_cli_version": "0.1.0",
     "scaffolded_at": "2026-07-03T12:00:00+00:00",
+    "sane_cli_spec": "git+https://github.com/tortu-community/sane@cli/v2.0.0#subdirectory=cli",
     **PIN_CONTEXT,
 }
 
