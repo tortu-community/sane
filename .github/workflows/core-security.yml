@@ -25,7 +25,7 @@ permissions:
 jobs:
   security:
     name: Security
-    uses: ./.github/workflows/sec-continuous.yml
+    uses: $/.github/workflows/sec-continuous.yml
     with:
       # The whole uv workspace (cli, core/backend, plugins/maps), dev tools too.
       python-directory: .

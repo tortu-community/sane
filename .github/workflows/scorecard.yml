@@ -24,7 +24,7 @@ jobs:
       id-token: write # signs the published results
       security-events: write # uploads findings to the Security tab
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4 (same pin as sec-continuous.yml)
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
 
