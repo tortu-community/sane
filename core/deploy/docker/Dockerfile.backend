@@ -160,7 +160,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Pull Debian's security fixes the base image doesn't have yet (the release
 # gate fails on any HIGH or CRITICAL with a fix), install libpq for asyncpg
 # and curl for the healthcheck, then strip the apt cache.
-RUN apt-get update \
+#
+# CI builds reuse cached layers, so this step can keep an old apt-get upgrade
+# long after Debian ships a fix. DEBIAN_UPGRADE_DATE is used in the RUN below,
+# so changing it reruns the step. When Trivy flags Debian packages that
+# already have a fix, set it to today's date.
+ARG DEBIAN_UPGRADE_DATE=2026-12-13
+RUN echo "Debian upgrade refreshed ${DEBIAN_UPGRADE_DATE}" \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
         libpq5 \
