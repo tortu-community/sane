@@ -31,7 +31,18 @@ import typer
 from sane_cli.console import stdout
 
 PROVIDERS: tuple[str, ...] = ("env", "1password")
-DEFAULT_PROVIDER = "env"
+# No default: a run with no --secrets and no terminal stops (see commands/init.py),
+# so plain text on disk is always a choice someone made.
+
+#: Shown whenever .env is chosen, at the prompt or with --secrets env.
+PLAIN_ENV_WARNING = (
+    "A .env file keeps every key in plain text in the app folder. It is "
+    "git-ignored and readable only by you, but it isn't encrypted: anything "
+    "that can read the folder can read the keys, including backups, sync "
+    "tools, a copied or zipped folder, coding agents and a lost laptop. Fine "
+    "for trying Sane on your own machine; for anything shared or deployed, "
+    "use 1password or another provider (docs/SECRETS_PROVIDERS.md)."
+)
 TEMPLATE_NAME = ".env.example"
 ENV_NAME = ".env"
 
@@ -121,19 +132,34 @@ def validate_provider(value: str) -> str:
     return choice
 
 
+def warn_plain_env() -> None:
+    """Say what keeping keys in .env means, in plain words."""
+    stdout.print(f"[yellow]Plain text on disk:[/yellow] {PLAIN_ENV_WARNING}")
+
+
 def prompt_provider() -> str:
-    """Ask where secrets live, before any work starts."""
+    """Ask where secrets live, before any work starts.
+
+    There is no default: Enter alone asks again, and picking .env shows what
+    that means and asks once more, so plain text on disk is a conscious choice.
+    """
     stdout.print(
         "Where will this app's secrets live?\n"
-        "  1) a .env file in the app folder (git-ignored)\n"
+        "  1) a .env file in the app folder (git-ignored, plain text)\n"
         "  2) 1Password, through the op CLI (a service account on servers)"
     )
     while True:
-        answer = typer.prompt("Choose 1 or 2", default="1")
+        answer = typer.prompt("Choose 1 or 2")
         try:
-            return validate_provider(answer)
+            choice = validate_provider(answer)
         except ValueError as exc:
             stdout.print(f"[yellow]{exc}[/yellow]")
+            continue
+        if choice != "env":
+            return choice
+        warn_plain_env()
+        if typer.confirm("Keep this app's keys in plain text in .env?", default=False):
+            return choice
 
 
 def render_env(template_text: str, values: dict[str, str]) -> str:
@@ -232,7 +258,7 @@ def setup(
                 values[entry.key] = generated.get(entry.key) or entry.new_value()
         write_env(target, render_env(template_text, values))
         empty = [e.key for e in keys if not values.get(e.key) and not e.optional]
-        notices = ["Secrets: written to .env (git-ignored, owner-only)."]
+        notices = ["Secrets: written to .env in plain text (git-ignored, owner-only)."]
         if empty:
             notices.append(f"Still empty in .env: {', '.join(empty)}.")
         return notices

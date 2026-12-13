@@ -47,7 +47,7 @@ PATH (`mkcert` optional — enables dev HTTPS, HTTP fallback otherwise).
 
 ```bash
 sane init myapp                 # two prompts → booting, doctor-clean app
-sane init myapp --prefix my --hostname my.example.com   # non-interactive/CI
+sane init myapp --prefix my --hostname my.example.com --secrets 1password --op-vault <id>   # non-interactive/CI
 sane upgrade --check            # flag phase: CHANGELOG delta, mutates nothing
 sane upgrade                    # verify phase: scratch-venv suites + report
 sane doctor                     # five-check health table, CI-gateable

@@ -65,9 +65,16 @@ Production hostname (e.g., myapp.example.com):
   scheme/port/path, e.g. `demo.example.com`. Written into deploy config and
   the manifest.
 
-Non-interactive / CI: supply both as options and no prompts appear
-(`sane init myapp --prefix my --hostname my.example.com`). When stdin is
-not a TTY, both options are required.
+A third prompt asks where the app's secrets live: 1Password, or a `.env`
+file. It has no default. Picking `.env` shows what that means (every key in
+plain text in the app folder) and asks you to confirm.
+
+Non-interactive / CI: supply the options and no prompts appear
+(`sane init myapp --prefix my --hostname my.example.com --secrets 1password
+--op-vault <vault id>`). When stdin is not a TTY, `--prefix`, `--hostname` and
+`--secrets` are required: a scripted run with no `--secrets` stops rather
+than falling back to `.env`. `--secrets env` keeps the keys in plain text in
+a git-ignored `.env` and prints the same warning.
 
 `init` then runs seven phases (rendered as a progress checklist): validate
 inputs → preflight → render project (+ `git init` and first commit) →

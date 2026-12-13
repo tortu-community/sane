@@ -57,7 +57,17 @@ def workdir(tmp_path, monkeypatch):
 
 def test_non_interactive_success(stubbed_phases, workdir):
     result = runner.invoke(
-        app, ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
+        app,
+        [
+            "init",
+            "demoapp",
+            "--prefix",
+            "demo",
+            "--hostname",
+            "demo.example.com",
+            "--secrets",
+            "env",
+        ],
     )
     assert result.exit_code == 0, combined_output(result)
     target = workdir / "demoapp"
@@ -73,9 +83,10 @@ def test_non_interactive_success(stubbed_phases, workdir):
 def test_prompt_flow_with_defaults(stubbed_phases, workdir, monkeypatch):
     monkeypatch.setenv("SANE_CLI_ASSUME_TTY", "1")
     # Directory name "demoapp" validates as a prefix -> offered as default (accept
-    # with blank line), then the hostname answer, then the secrets choice (Enter =
-    # a .env file) and Enter for each of the three generated keys.
-    result = runner.invoke(app, ["init", "demoapp"], input="\ndemo.example.com\n\n\n\n\n")
+    # with blank line), then the hostname answer, then the secrets choice (1 = a
+    # .env file, then y to keep keys in plain text) and Enter for each of the
+    # three generated keys.
+    result = runner.invoke(app, ["init", "demoapp"], input="\ndemo.example.com\n1\ny\n\n\n\n")
     assert result.exit_code == 0, combined_output(result)
     assert "App prefix" in result.output
     assert "Production hostname" in result.output
@@ -88,7 +99,7 @@ def test_prompt_invalid_value_reprompts_with_rule(stubbed_phases, workdir, monke
     result = runner.invoke(
         app,
         ["init", "demoapp"],
-        input="BAD PREFIX\ndemo\nNOT A HOST\ndemo.example.com\n\n\n\n\n",
+        input="BAD PREFIX\ndemo\nNOT A HOST\ndemo.example.com\n1\ny\n\n\n\n",
     )
     assert result.exit_code == 0, combined_output(result)
     assert "Invalid app prefix" in result.output
@@ -132,7 +143,17 @@ def test_non_empty_target_refused_before_prompting(stubbed_phases, workdir, monk
 def test_staging_residue_refused_with_instructions(stubbed_phases, workdir):
     (workdir / ".demoapp.sane-staging-cafe").mkdir()
     result = runner.invoke(
-        app, ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
+        app,
+        [
+            "init",
+            "demoapp",
+            "--prefix",
+            "demo",
+            "--hostname",
+            "demo.example.com",
+            "--secrets",
+            "env",
+        ],
     )
     assert result.exit_code == 1
     assert "sane-staging" in combined_output(result)
@@ -144,7 +165,17 @@ def test_phase_failure_exits_1_and_leaves_empty_dir(stubbed_phases, workdir, mon
 
     monkeypatch.setattr("sane_cli.scaffold.installer.uv_sync", failing_uv)
     result = runner.invoke(
-        app, ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
+        app,
+        [
+            "init",
+            "demoapp",
+            "--prefix",
+            "demo",
+            "--hostname",
+            "demo.example.com",
+            "--secrets",
+            "env",
+        ],
     )
     assert result.exit_code == 1
     output = combined_output(result)
@@ -162,7 +193,17 @@ def test_preflight_failure_writes_nothing(workdir, monkeypatch):
 
     monkeypatch.setattr("sane_cli.scaffold.installer.preflight", failing_preflight)
     result = runner.invoke(
-        app, ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
+        app,
+        [
+            "init",
+            "demoapp",
+            "--prefix",
+            "demo",
+            "--hostname",
+            "demo.example.com",
+            "--secrets",
+            "env",
+        ],
     )
     assert result.exit_code == 1
     assert "pnpm" in combined_output(result)
@@ -198,7 +239,17 @@ def test_bad_directory_basename_points_at_name_option(stubbed_phases, workdir):
 
 def test_hostname_is_normalized_to_lowercase(stubbed_phases, workdir):
     result = runner.invoke(
-        app, ["init", "demoapp", "--prefix", "demo", "--hostname", "Demo.Example.COM"]
+        app,
+        [
+            "init",
+            "demoapp",
+            "--prefix",
+            "demo",
+            "--hostname",
+            "Demo.Example.COM",
+            "--secrets",
+            "env",
+        ],
     )
     assert result.exit_code == 0
     manifest = (workdir / "demoapp" / "backend" / "pyproject.toml").read_text()
@@ -209,7 +260,19 @@ def test_manifest_matches_context_after_success(stubbed_phases, workdir):
     from sane_cli import __version__
     from sane_cli import manifest as manifest_mod
 
-    runner.invoke(app, ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"])
+    runner.invoke(
+        app,
+        [
+            "init",
+            "demoapp",
+            "--prefix",
+            "demo",
+            "--hostname",
+            "demo.example.com",
+            "--secrets",
+            "env",
+        ],
+    )
     loaded, errors, unknown = manifest_mod.load(workdir / "demoapp" / "backend" / "pyproject.toml")
     assert errors == [] and unknown == []
     assert loaded.sane_cli_version == __version__  # SC-008 provenance
@@ -253,6 +316,8 @@ def test_monorepo_container_target_lands_under_sane_slug_not_flattened(stubbed_p
             "cf",
             "--hostname",
             "cf.example.com",
+            "--secrets",
+            "env",
         ],
     )
     assert result.exit_code == 0, combined_output(result)
@@ -273,7 +338,16 @@ def test_monorepo_container_allows_preexisting_stub_in_container(stubbed_phases,
     (container / "README.md").write_text("stub")
     result = runner.invoke(
         app,
-        ["init", "repo/websites/prime", "--prefix", "cf", "--hostname", "cf.example.com"],
+        [
+            "init",
+            "repo/websites/prime",
+            "--prefix",
+            "cf",
+            "--hostname",
+            "cf.example.com",
+            "--secrets",
+            "env",
+        ],
     )
     assert result.exit_code == 0, combined_output(result)
     assert (container / "sane" / "backend" / "pyproject.toml").is_file()
@@ -294,7 +368,17 @@ def _env_values(path: Path) -> dict[str, str]:
 
 def test_non_interactive_writes_env_with_generated_keys(stubbed_phases, workdir):
     result = runner.invoke(
-        app, ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
+        app,
+        [
+            "init",
+            "demoapp",
+            "--prefix",
+            "demo",
+            "--hostname",
+            "demo.example.com",
+            "--secrets",
+            "env",
+        ],
     )
     assert result.exit_code == 0, combined_output(result)
     target = workdir / "demoapp"
@@ -322,7 +406,17 @@ def test_smoke_gets_generated_keys_that_match_env(stubbed_phases, workdir, monke
 
     monkeypatch.setattr("sane_cli.scaffold.smoke.run_smoke", fake_smoke)
     result = runner.invoke(
-        app, ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
+        app,
+        [
+            "init",
+            "demoapp",
+            "--prefix",
+            "demo",
+            "--hostname",
+            "demo.example.com",
+            "--secrets",
+            "env",
+        ],
     )
     assert result.exit_code == 0, combined_output(result)
     assert len(seen["SECRET_KEY"]) == 64
@@ -335,7 +429,7 @@ def test_smoke_gets_generated_keys_that_match_env(stubbed_phases, workdir, monke
 def test_prompt_secrets_typed_value_is_kept_and_hidden(stubbed_phases, workdir, monkeypatch):
     monkeypatch.setenv("SANE_CLI_ASSUME_TTY", "1")
     result = runner.invoke(
-        app, ["init", "demoapp"], input="demo\ndemo.example.com\n1\ntyped-app-key\n\n\n"
+        app, ["init", "demoapp"], input="demo\ndemo.example.com\n1\ny\ntyped-app-key\n\n\n"
     )
     assert result.exit_code == 0, combined_output(result)
     assert "Where will this app's secrets live?" in combined_output(result)
@@ -391,3 +485,45 @@ def test_unknown_secrets_provider_is_usage_error(stubbed_phases, workdir):
     )
     assert result.exit_code == 2
     assert not (workdir / "demoapp").exists()
+
+
+def test_non_tty_without_secrets_stops_before_writing(stubbed_phases, workdir, monkeypatch):
+    """A scripted run never falls back to .env: it stops and names both choices."""
+    monkeypatch.setenv("SANE_CLI_ASSUME_TTY", "0")
+    result = runner.invoke(
+        app, ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
+    )
+    assert result.exit_code == 2
+    output = combined_output(result)
+    assert "--secrets 1password" in output
+    assert "--secrets env" in output
+    assert not (workdir / "demoapp").exists()
+
+
+def test_secrets_env_flag_warns_about_plain_text(stubbed_phases, workdir):
+    result = runner.invoke(
+        app,
+        ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
+        + ["--secrets", "env"],
+    )
+    assert result.exit_code == 0, combined_output(result)
+    output = " ".join(combined_output(result).split())
+    assert "Plain text on disk:" in output
+    assert "isn't encrypted" in output
+    assert "written to .env in plain text" in output
+
+
+def test_prompt_has_no_default_and_env_needs_a_yes(stubbed_phases, workdir, monkeypatch):
+    """Enter alone asks again; 1 shows the warning; no goes back to the choice."""
+    monkeypatch.setenv("SANE_CLI_ASSUME_TTY", "1")
+    result = runner.invoke(
+        app,
+        ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
+        + ["--op-vault", "vault123"],
+        input="\n1\nn\n2\ndev\nn\n",
+    )
+    assert result.exit_code == 0, combined_output(result)
+    output = " ".join(combined_output(result).split())
+    assert "Plain text on disk:" in output
+    values = _env_values(workdir / "demoapp" / ".env")
+    assert values["SECRETS_PROVIDER"] == "1password"
