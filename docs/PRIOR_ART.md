@@ -99,6 +99,7 @@ point-in-zone and route checks, and uses
 | One Python API over the OS keychains | [keyring](https://github.com/jaraco/keyring) by jaraco (MIT) | `plugins/secrets-keychain` |
 | Plugin discovery by entry points | [Python packaging](https://packaging.python.org/en/latest/specifications/entry-points/), as pytest and Flask use it | `sane_core/plugins/loader.py` |
 | One command to start an app | `create-next-app`, `rails new` | `sane init` |
+| A one-time installer, then a control command that lives with the app | [Laravel installer](https://github.com/laravel/installer) and `artisan`, `django-admin startproject` and `manage.py`, [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app) and the project's own `next`, [copier](https://github.com/copier-org/copier) run through uvx; [uv](https://docs.astral.sh/uv/)'s `uvx` for one-shot runs | `uvx ... sane init`, each app's `bin/sane` |
 | Changelog format | [Keep a Changelog](https://keepachangelog.com), [towncrier](https://towncrier.readthedocs.io) | `core/CHANGELOG.md` |
 
 ## Built and checked with

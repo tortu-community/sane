@@ -46,6 +46,12 @@ def stubbed_phases(monkeypatch):
         "sane_cli.scaffold.smoke.run_smoke",
         lambda target, prefix, **kwargs: ran.append("smoke"),
     )
+    # The opt-in machine-wide install: never offered or run unless a test says so.
+    monkeypatch.setattr("sane_cli.scaffold.cli_install.should_offer", lambda **kwargs: False)
+    monkeypatch.setattr(
+        "sane_cli.scaffold.cli_install.install",
+        lambda source, runner=None: (ran.append(f"install {source.spec}"), (True, ""))[1],
+    )
     return ran
 
 
@@ -78,6 +84,10 @@ def test_non_interactive_success(stubbed_phases, workdir):
     output = combined_output(result)
     assert "Scaffold complete" in output
     assert "demo.example.com" in output
+    assert "bin/sane doctor" in output
+    wrapper = target / "bin" / "sane"
+    assert wrapper.is_file()
+    assert wrapper.stat().st_mode & 0o111
 
 
 def test_prompt_flow_with_defaults(stubbed_phases, workdir, monkeypatch):
@@ -527,3 +537,75 @@ def test_prompt_has_no_default_and_env_needs_a_yes(stubbed_phases, workdir, monk
     assert "Plain text on disk:" in output
     values = _env_values(workdir / "demoapp" / ".env")
     assert values["SECRETS_PROVIDER"] == "1password"
+
+
+# --- the opt-in machine-wide sane command (installer / control surface split) ---
+
+TTY_ENV_ANSWERS = "\ndemo.example.com\n1\ny\n\n\n\n"
+INSTALL_QUESTION = "Install the sane command on this machine?"
+NON_TTY_ARGS = ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
+
+
+def _installs(ran: list[str]) -> list[str]:
+    return [step for step in ran if step.startswith("install ")]
+
+
+def test_install_offered_on_a_one_shot_run_and_accepted(stubbed_phases, workdir, monkeypatch):
+    monkeypatch.setenv("SANE_CLI_ASSUME_TTY", "1")
+    monkeypatch.setattr("sane_cli.scaffold.cli_install.should_offer", lambda **kwargs: True)
+    result = runner.invoke(app, ["init", "demoapp"], input=TTY_ENV_ANSWERS + "y\n")
+    assert result.exit_code == 0, combined_output(result)
+    output = " ".join(combined_output(result).split())
+    assert INSTALL_QUESTION in output
+    assert "Installed the sane command" in output
+    assert _installs(stubbed_phases) == [
+        "install git+https://github.com/tortu-community/sane@cli/v2.0.0#subdirectory=cli"
+    ]
+
+
+def test_install_offer_defaults_to_no(stubbed_phases, workdir, monkeypatch):
+    monkeypatch.setenv("SANE_CLI_ASSUME_TTY", "1")
+    monkeypatch.setattr("sane_cli.scaffold.cli_install.should_offer", lambda **kwargs: True)
+    result = runner.invoke(app, ["init", "demoapp"], input=TTY_ENV_ANSWERS + "\n")
+    assert result.exit_code == 0, combined_output(result)
+    output = " ".join(combined_output(result).split())
+    assert INSTALL_QUESTION in output
+    assert "bin/sane works without it" in output
+    assert _installs(stubbed_phases) == []
+
+
+def test_install_not_offered_when_sane_is_already_around(stubbed_phases, workdir, monkeypatch):
+    monkeypatch.setenv("SANE_CLI_ASSUME_TTY", "1")
+    result = runner.invoke(app, ["init", "demoapp"], input=TTY_ENV_ANSWERS)
+    assert result.exit_code == 0, combined_output(result)
+    assert INSTALL_QUESTION not in combined_output(result)
+    assert _installs(stubbed_phases) == []
+
+
+def test_no_install_cli_flag_skips_the_question(stubbed_phases, workdir, monkeypatch):
+    monkeypatch.setenv("SANE_CLI_ASSUME_TTY", "1")
+    monkeypatch.setattr("sane_cli.scaffold.cli_install.should_offer", lambda **kwargs: True)
+    result = runner.invoke(app, ["init", "demoapp", "--no-install-cli"], input=TTY_ENV_ANSWERS)
+    assert result.exit_code == 0, combined_output(result)
+    assert INSTALL_QUESTION not in combined_output(result)
+    assert _installs(stubbed_phases) == []
+
+
+def test_install_cli_flag_installs_without_asking(stubbed_phases, workdir):
+    result = runner.invoke(app, [*NON_TTY_ARGS, "--secrets", "env", "--install-cli"])
+    assert result.exit_code == 0, combined_output(result)
+    assert INSTALL_QUESTION not in combined_output(result)
+    assert len(_installs(stubbed_phases)) == 1
+
+
+def test_failed_install_leaves_the_app_and_says_how_to_retry(stubbed_phases, workdir, monkeypatch):
+    monkeypatch.setattr(
+        "sane_cli.scaffold.cli_install.install",
+        lambda source, runner=None: (False, "network down [x]"),
+    )
+    result = runner.invoke(app, [*NON_TTY_ARGS, "--secrets", "env", "--install-cli"])
+    assert result.exit_code == 0, combined_output(result)
+    output = " ".join(combined_output(result).split())
+    assert "Couldn't install the sane command: network down [x]" in output
+    assert 'uv tool install "git+https://github.com/tortu-community/sane' in output
+    assert (workdir / "demoapp" / "bin" / "sane").is_file()

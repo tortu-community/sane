@@ -29,16 +29,19 @@ items named `{{ app_prefix }}-<APP_ENV>-<key>`). `sane init` asked which and wro
 
 ## Health
 
+`bin/sane` runs the sane-cli that made this app, through uvx (needs
+[uv](https://docs.astral.sh/uv/)); nothing else has to be installed.
+
 ```bash
-sane doctor        # manifest, plugin compat, dev-server pattern — CI-gateable
+bin/sane doctor    # manifest, plugin compat, dev-server pattern — CI-gateable
 ```
 
-Add `sane doctor` as a CI step: its exit code is the gate (non-zero on any
+Add `bin/sane doctor` as a CI step: its exit code is the gate (non-zero on any
 FAIL). Substrate upgrades follow flag → verify → fix → adopt:
 
 ```bash
-sane upgrade --check   # what's new since the pin (best-effort, mutates nothing)
-sane upgrade           # verify a candidate in a scratch venv, report to .sane/
+bin/sane upgrade --check   # what's new since the pin (best-effort, mutates nothing)
+bin/sane upgrade           # verify a candidate in a scratch venv, report to .sane/
 # adopt = edit [tool.sane].sane_core_version by hand + commit (never automated)
 ```
 

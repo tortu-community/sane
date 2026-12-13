@@ -33,17 +33,29 @@ nothing, if one is missing):
 | `pnpm` | frontend package manager (`pnpm install` runs during init) |
 | `mkcert` *(optional)* | enables dev HTTPS at `https://<prefix>.localhost`; without it the scaffold falls back to HTTP with a notice — not a failure |
 
-## 2. Install sane-cli (the `sane` command)
+## 2. Run sane-cli (the `sane` command)
 
-From the monorepo (no release is tagged yet), with `uv tool` or `pipx`:
+`sane init` is Sane's installer. Run it once, straight from the monorepo,
+and nothing stays installed:
+
+```bash
+uvx --from "git+https://github.com/tortu-community/sane#subdirectory=cli" sane init myapp
+```
+
+The app it makes carries `bin/sane`, which runs the same sane-cli through uvx
+for everything after (`bin/sane doctor`, `bin/sane upgrade`). At the end of the
+run, `init` offers to install `sane` for your whole machine as well; the
+default is no. To install it up front instead:
 
 ```bash
 uv tool install "git+https://github.com/tortu-community/sane#subdirectory=cli"
 # or, equivalently
 pipx install "git+https://github.com/tortu-community/sane#subdirectory=cli"
 
-sane --version    # expect: sane-cli 1.0.0
+sane --version    # expect: sane-cli 2.0.0
 ```
+
+The rest of this guide writes `sane`; inside an app, `bin/sane` is the same.
 
 ## 3. `sane init <app>`
 
@@ -102,6 +114,8 @@ A booting, doctor-clean app:
   product's license afterwards if you need to.
 - **Foundational Alembic migration snapshot** — `backend/alembic/versions/`
   carries the substrate's baseline migrations at the pinned release.
+- **`bin/sane`** — runs the sane-cli that made the app, through uvx, so the
+  app never needs a machine-wide install.
 - **Git repo with exactly one starter commit.**
 - **Hello-world proven** — phase 7 boots the backend health endpoint and the
   frontend landing page live before declaring success.
