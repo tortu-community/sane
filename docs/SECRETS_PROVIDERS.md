@@ -15,7 +15,7 @@ more are plugins you install and pin.
 | `google` | [`sane-secrets-google`](../plugins/secrets-google/) | no | plugin; Google Cloud Secret Manager through `gcloud` |
 | `keychain` | [`sane-secrets-keychain`](../plugins/secrets-keychain/) | no | plugin; the signed-in person's OS keychain through Python `keyring` (installed with it); laptops only |
 | `infisical` | [`sane-secrets-infisical`](../plugins/secrets-infisical/) | no (the CLI keeps its own offline copy) | plugin; Infisical through its CLI; read-only for now |
-| `keeper` | [`sane-secrets-keeper`](../plugins/secrets-keeper/) | no | plugin; Keeper Secrets Manager through `ksm`; read-only |
+| `keeper` | [`sane-secrets-keeper`](../plugins/secrets-keeper/) | no | plugin; Keeper Secrets Manager through `ksm`; read-only; not live-tested ([below](#live-tests)) |
 
 Check that a provider is ready, without seeing any value:
 
@@ -107,6 +107,28 @@ command line, a log record, stdout or stderr, a check result or a written
 file, if `references()` runs anything, or if nothing is fetched at all. Every
 provider in this repo runs it in its own tests, and a third-party provider can
 too.
+
+### Live tests
+
+CI runs every provider against stand-in CLIs only.
+[`scripts/live-secrets-providers.py`](../scripts/live-secrets-providers.py)
+runs them against real accounts: for each provider that's installed and
+signed in, it makes one throwaway secret with a random dummy value, runs the
+runner and the plugin against it as an app would (`--check`, launch, a missing
+key, and `resolve`, `list`, `store` and `retire` where the plugin has them),
+then deletes it. It prints no value, only SHA-256 digests.
+
+```sh
+uv run scripts/live-secrets-providers.py
+```
+
+A provider counts as supported once it has passed a live test.
+
+- **Keeper:** built and passes the conformance kit, but not tested against a
+  live account, because no maintainer has a Keeper Secrets Manager account. If
+  you have one, run `SANE_LIVE_KEEPER=1 SANE_LIVE_ONLY=keeper uv run
+  scripts/live-secrets-providers.py` and open an issue with the results it
+  saves. They hold no values.
 
 ### The honest limit
 

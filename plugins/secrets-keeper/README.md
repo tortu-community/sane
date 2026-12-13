@@ -10,6 +10,16 @@ the app starts under `ksm exec`, which swaps each reference for its value
 before the app starts. No value is put on a command line or written to disk
 by Sane.
 
+**Status: built, not live-tested.** It passes Sane's conformance kit against a
+stand-in `ksm`, but nobody on the project has a Keeper Secrets Manager account
+to test it against the real service. If you have one, run the live test and
+open an issue with the results (they hold no values):
+
+```bash
+SANE_LIVE_KEEPER=1 SANE_LIVE_ONLY=keeper SANE_LIVE_KSM_FOLDER=<shared folder UID> \
+  uv run scripts/live-secrets-providers.py
+```
+
 ## Record names
 
 The same standard as the 1password provider: the record titled

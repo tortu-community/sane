@@ -84,7 +84,7 @@ only when the app pins them in `[tool.sane.secrets]`. See
 | [`secrets-google/`](./secrets-google/) | `google` | Google Cloud Secret Manager through `gcloud`. **Has code** (`sane-secrets-google` 0.1.0) |
 | [`secrets-keychain/`](./secrets-keychain/) | `keychain` | The OS keychain through Python `keyring`; laptops only. **Has code** (`sane-secrets-keychain` 0.1.0) |
 | [`secrets-infisical/`](./secrets-infisical/) | `infisical` | Infisical through its CLI; read-only for now. **Has code** (`sane-secrets-infisical` 0.1.0) |
-| [`secrets-keeper/`](./secrets-keeper/) | `keeper` | Keeper Secrets Manager through `ksm`; read-only. **Has code** (`sane-secrets-keeper` 0.1.0) |
+| [`secrets-keeper/`](./secrets-keeper/) | `keeper` | Keeper Secrets Manager through `ksm`; read-only. **Has code** (`sane-secrets-keeper` 0.1.0); not live-tested |
 
 `socials` moved in as a snapshot (its `.git` folder dropped). The old `harvester` plugin was retired; what Quarry and the other Datamine plugins take from it is in [`quarry/docs/Harvester_Carryover.md`](./quarry/docs/Harvester_Carryover.md).
 
