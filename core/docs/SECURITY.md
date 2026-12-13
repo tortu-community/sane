@@ -257,7 +257,9 @@ If a security issue is discovered:
 - `pip-audit` runs on every push to `main` + weekly cron
 - `pnpm audit` runs on every push to `main` + weekly cron
 - Any HIGH/CRITICAL finding fails the build; time frames for fixing findings: [Fixing vulnerable dependencies](#fixing-vulnerable-dependencies)
-- Dependabot is disabled — manual review on upgrades
+- Dependabot security updates are on; routine version updates are off, and every upgrade still gets manual review
+- OpenSSF Scorecard (`scorecard.yml`) runs weekly and on every push to `main`, and publishes its score
+- zizmor (`zizmor.yml`) audits the workflows themselves on every change to `.github/` + weekly cron; findings go to the Security tab
 - **Tenant isolation** (`core.yml` job "Tenant isolation", from the reusable
   `.github/workflows/tenant-isolation.yml`) runs only the tests marked
   `isolation` (`uv run pytest -m isolation`) and fails on any failure or if
