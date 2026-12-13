@@ -53,9 +53,11 @@ jobs:
         run: |
           case "$TAG" in
             core/v*)
+              # The backend's runtime stage runs apt-get upgrade, so the gate
+              # builds it without the cache to scan today's Debian packages.
               name=sane-core; dist=sane_core; dir=core/backend
               node=core/frontend
-              images='[{"name": "backend", "context": ".", "file": "core/deploy/docker/Dockerfile.backend"}, {"name": "frontend", "context": "core", "file": "core/deploy/docker/Dockerfile.frontend"}]'
+              images='[{"name": "backend", "context": ".", "file": "core/deploy/docker/Dockerfile.backend", "no-cache-filters": "runtime"}, {"name": "frontend", "context": "core", "file": "core/deploy/docker/Dockerfile.frontend"}]'
               ;;
             cli/v*)
               # The CLI ships no images and no frontend; the Python checks

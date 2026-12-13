@@ -11,6 +11,11 @@ name: sec-release
 # have yet fails the gate; rebuild on a newer base image or upgrade the
 # package.
 #
+# Image builds reuse the GitHub Actions build cache. A cached step that runs
+# apt-get upgrade (or apk upgrade) keeps old packages until something above
+# it changes, so the scan can miss fixes a fresh build would get. Name that
+# image's final stage in "no-cache-filters" and the gate always rebuilds it.
+#
 # From an app repo (pin to a sane tag or commit, never a branch):
 #
 #   jobs:
@@ -87,7 +92,9 @@ on:
         description: >-
           JSON list of images to build and scan, each
           {"name": ..., "context": ..., "file": ...} with paths from the repo
-          root. "[]" skips the image scans.
+          root, plus an optional "no-cache-filters": the Dockerfile stages to
+          build without the cache (comma-separated), so they always pick up
+          the newest OS packages. "[]" skips the image scans.
         type: string
         default: "[]"
       trivy-version:
@@ -156,6 +163,7 @@ jobs:
           load: true
           tags: sec-release/${{ matrix.image.name }}:scan
           cache-from: type=gha,scope=${{ matrix.image.name }}
+          no-cache-filters: ${{ matrix.image['no-cache-filters'] }}
 
       - name: Install Trivy
         env:
