@@ -125,16 +125,27 @@ def _collect_inputs(app_name: str, prefix: str | None, hostname: str | None) -> 
 
 
 def _collect_secrets(provider: str | None, op_vault: str | None) -> str:
-    """Where secrets live: --secrets, else a prompt on a TTY, else a .env file."""
+    """Where secrets live: --secrets, else a prompt on a TTY, else stop.
+
+    A scripted run never falls back to a .env file: plain text on disk has to
+    be asked for, with --secrets env, and the warning is shown either way.
+    """
     if provider is not None:
         try:
             provider = secrets_mod.validate_provider(provider)
         except ValueError as exc:
             raise typer.BadParameter(str(exc), param_hint="--secrets") from exc
+        if provider == "env":
+            secrets_mod.warn_plain_env()
     elif _stdin_is_tty():
         provider = secrets_mod.prompt_provider()
     else:
-        provider = secrets_mod.DEFAULT_PROVIDER
+        raise typer.BadParameter(
+            "sane init needs to know where this app's secrets live, and there's no "
+            "terminal to ask. Pass --secrets 1password --op-vault <vault id>, or "
+            "--secrets env to keep the keys in plain text in a git-ignored .env file.",
+            param_hint="--secrets",
+        )
     if provider == "1password" and not op_vault and not _stdin_is_tty():
         raise typer.BadParameter(
             "--op-vault is required with --secrets 1password when stdin is not a TTY",
@@ -191,8 +202,8 @@ def init_command(
     secrets: str | None = typer.Option(
         None,
         "--secrets",
-        help="Where secrets live: env (a git-ignored .env file) or 1password. "
-        "Skips the prompt; the default without a TTY is env.",
+        help="Where secrets live: 1password, or env (a git-ignored .env file, plain "
+        "text). Skips the prompt. Required when stdin is not a TTY: there is no default.",
     ),
     op_vault: str | None = typer.Option(
         None, "--op-vault", help="1Password vault ID, with --secrets 1password."

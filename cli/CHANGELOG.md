@@ -29,6 +29,17 @@ manifest field, or contract surface is MAJOR).
   refuses keys that would keep a copy on disk (sync cache, `as_file`).
 - New apps git-ignore `.sane/secrets/`, where provider plugins are installed.
 
+### Changed
+
+- **`sane init` no longer falls back to `.env`.** A run with no terminal and
+  no `--secrets` stops with exit 2 and names both choices (`--secrets
+  1password --op-vault <id>`, or `--secrets env`), and writes nothing. Scripts
+  that relied on the old default need `--secrets env` added. The prompt has no
+  default either: Enter alone asks again.
+- **Choosing `.env` shows a plain warning** (every key in plain text in the
+  app folder, readable by backups, sync tools, coding agents and anyone with
+  the folder) and, at the prompt, asks for a yes before going on.
+
 ## [2.0.0] — tagged `cli/v2.0.0` when this branch merges
 
 ### Changed (BREAKING — the MAJOR bump under ADR_S0001)
