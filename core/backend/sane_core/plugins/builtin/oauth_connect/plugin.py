@@ -15,14 +15,14 @@ if TYPE_CHECKING:
 
 
 class OAuthConnectPlugin(BasePlugin):
-    """Sign-in with Google, Microsoft and magic link (on by default), and
+    """Sign-in with Google, Microsoft, Authentik and magic link (on by default), and
     connecting outside accounts into the Connections store."""
 
     id: ClassVar[str] = "oauth-connect"
     name: ClassVar[str] = "OAuth Connect"
     version: ClassVar[str] = "0.1.0"
     description: ClassVar[str] = (
-        "Google, Microsoft and magic-link sign-in, and connecting outside "
+        "Google, Microsoft, Authentik and magic-link sign-in, and connecting outside "
         "accounts, on Authlib. Ships on by default."
     )
     capabilities: ClassVar[list[str]] = ["sign-in", "connect-accounts"]
@@ -55,4 +55,6 @@ class OAuthConnectPlugin(BasePlugin):
             oauth.append("google")
         if settings.microsoft_effectively_enabled:
             oauth.append("microsoft")
+        if settings.authentik_effectively_enabled:
+            oauth.append("authentik")
         return settings.magic_link_effectively_enabled, oauth

@@ -73,6 +73,10 @@ def parse_connection_keys(raw: str) -> dict[int, str]:
     return keys
 
 
+# An Authentik application slug, which becomes a path segment in its URLs.
+_AUTHENTIK_SLUG_RE = re.compile(r"[A-Za-z0-9_-]{1,100}")
+
+
 class Settings(BaseSettings):
     """Sane runtime configuration.
 
@@ -175,6 +179,25 @@ class Settings(BaseSettings):
             "Which Microsoft account types are accepted. Selects the Entra "
             "authority (consumers | organizations | common) and the tid-claim "
             "enforcement rule per research.md R3."
+        ),
+    )
+
+    # Authentik OIDC: a self-hosted identity provider. Off unless turned on.
+    # The issuer is ``<AUTH_AUTHENTIK_URL>/application/o/<AUTH_AUTHENTIK_SLUG>/``
+    # (Authentik's default per-provider issuer mode).
+    auth_authentik_enabled: bool = Field(default=False)
+    auth_authentik_url: str = Field(
+        default="",
+        description="Authentik's base URL, e.g. https://auth.example.com (https, no path).",
+    )
+    auth_authentik_slug: str = Field(default="", description="The application's slug in Authentik.")
+    auth_authentik_client_id: str = Field(default="")
+    auth_authentik_client_secret: str = Field(default="")
+    auth_authentik_required_group: str = Field(
+        default="",
+        description=(
+            "When set, sign-in is refused unless the ID token's groups claim "
+            "names this Authentik group."
         ),
     )
 
@@ -642,6 +665,34 @@ class Settings(BaseSettings):
             raise ValueError(msg)
         return value
 
+    @field_validator("auth_authentik_url")
+    @classmethod
+    def _validate_authentik_url(cls, v: str) -> str:
+        """AUTH_AUTHENTIK_URL must be a bare http(s) origin: no path, query or fragment."""
+        value = v.strip().rstrip("/")
+        if not value:
+            return ""
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            msg = "AUTH_AUTHENTIK_URL must start with http:// or https:// and name a host"
+            raise ValueError(msg)
+        if parts.path or parts.query or parts.fragment or "@" in parts.netloc:
+            msg = (
+                "AUTH_AUTHENTIK_URL must be an origin only (no path, query, fragment or user info)"
+            )
+            raise ValueError(msg)
+        return value
+
+    @field_validator("auth_authentik_slug")
+    @classmethod
+    def _validate_authentik_slug(cls, v: str) -> str:
+        """An Authentik slug is letters, digits, hyphens and underscores only."""
+        value = v.strip()
+        if value and not _AUTHENTIK_SLUG_RE.fullmatch(value):
+            msg = "AUTH_AUTHENTIK_SLUG may hold only letters, digits, '-' and '_'"
+            raise ValueError(msg)
+        return value
+
     @field_validator("allowed_origins")
     @classmethod
     def _validate_origins(cls, v: str, info) -> str:
@@ -765,10 +816,12 @@ class Settings(BaseSettings):
             self.magic_link_effectively_enabled
             or self.google_effectively_enabled
             or self.microsoft_effectively_enabled
+            or self.authentik_effectively_enabled
         ):
             warnings.warn(
-                "SIGNUP_MODE=allowlist admits only a proved email (magic link, Google or "
-                "Microsoft), and none of those is enabled: password sign-ups need an invite.",
+                "SIGNUP_MODE=allowlist admits only a proved email (magic link, Google, "
+                "Microsoft or Authentik), and none of those is enabled: password sign-ups "
+                "need an invite.",
                 RuntimeWarning,
                 stacklevel=2,
             )
@@ -847,6 +900,17 @@ class Settings(BaseSettings):
         )
 
     @property
+    def authentik_effectively_enabled(self) -> bool:
+        """True iff the Authentik flag is on AND its URL, slug and credentials are set."""
+        return bool(
+            self.auth_authentik_enabled
+            and self.auth_authentik_url
+            and self.auth_authentik_slug
+            and self.auth_authentik_client_id
+            and self.auth_authentik_client_secret
+        )
+
+    @property
     def google_connect_client_id(self) -> str:
         """Client id for connecting Google accounts (falls back to sign-in's)."""
         return self.oauth_connect_google_client_id or self.auth_google_client_id
@@ -897,6 +961,25 @@ class Settings(BaseSettings):
         """Password method needs no extra credentials — flag is enough."""
         return self.auth_password_enabled
 
+    def _check_authentik(self, *, prod: bool) -> None:
+        """Authentik on needs its URL, slug and client; production needs https."""
+        if self.auth_authentik_enabled and not (
+            self.auth_authentik_url
+            and self.auth_authentik_slug
+            and self.auth_authentik_client_id
+            and self.auth_authentik_client_secret
+        ):
+            msg = (
+                "AUTH_AUTHENTIK_ENABLED is true but AUTH_AUTHENTIK_URL/AUTH_AUTHENTIK_SLUG/"
+                "AUTH_AUTHENTIK_CLIENT_ID/AUTH_AUTHENTIK_CLIENT_SECRET are not all set."
+            )
+            if prod:
+                raise ValueError(msg)
+            warnings.warn(msg, RuntimeWarning, stacklevel=2)
+        if prod and self.auth_authentik_url.startswith("http://"):
+            msg = "AUTH_AUTHENTIK_URL must use https in production."
+            raise ValueError(msg)
+
     @model_validator(mode="after")
     def _validate_auth_providers(self) -> Settings:
         """Enforce the spec's startup contract for auth providers.
@@ -934,6 +1017,8 @@ class Settings(BaseSettings):
             if prod:
                 raise ValueError(msg)
             warnings.warn(msg, RuntimeWarning, stacklevel=2)
+
+        self._check_authentik(prod=prod)
 
         if self.oauth_connect_google_enabled and not (
             self.google_connect_client_id and self.google_connect_client_secret
@@ -976,6 +1061,7 @@ class Settings(BaseSettings):
             self.password_effectively_enabled
             or self.google_effectively_enabled
             or self.microsoft_effectively_enabled
+            or self.authentik_effectively_enabled
             or self.magic_link_effectively_enabled
             or self.demo
         )
@@ -983,7 +1069,8 @@ class Settings(BaseSettings):
             msg = (
                 "No auth methods are effectively enabled. Enable at least one of "
                 "AUTH_PASSWORD_ENABLED, AUTH_GOOGLE_ENABLED (+ credentials), "
-                "AUTH_MICROSOFT_ENABLED (+ credentials), or "
+                "AUTH_MICROSOFT_ENABLED (+ credentials), "
+                "AUTH_AUTHENTIK_ENABLED (+ URL, slug and credentials), or "
                 "AUTH_MAGIC_LINK_ENABLED (+ provider credentials), or DEMO."
             )
             raise ValueError(msg)

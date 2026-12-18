@@ -6,7 +6,7 @@ For how each piece works, follow the links into [`core/docs/`](../core/docs/).
 ## Sign-in and accounts
 
 - **Email and password** sign-in, with Argon2id hashes and common passwords refused.
-- **Google, Microsoft and magic-link** sign-in, through the built-in oauth-connect plugin.
+- **Google, Microsoft, Authentik and magic-link** sign-in, through the built-in oauth-connect plugin.
 - **Server-side sessions**, stored hashed; changing your password ends your other sessions.
 - **Two-step sign-in** with an authenticator app, required for admins.
 - **Sign-up gate:** open to anyone, limited to an allow list of emails or domains, or invite-only.

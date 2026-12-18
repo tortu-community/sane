@@ -12,13 +12,13 @@
 :func:`check_signup_allowed` runs wherever an account is *created*: password
 register (:mod:`sane_core.auth.router`) and the verified-email path every
 other method goes through (:func:`sane_core.auth.service.get_or_create_user_by_verified_email`,
-used by magic link, Google and Microsoft). Signing in to an account that
+used by magic link, Google, Microsoft and Authentik). Signing in to an account that
 already exists is never gated.
 
 What counts as proof:
 
 * The list only admits an email that was **proved** (a magic link, Google's
-  ``email_verified``, a Microsoft personal account or a token with
+  or Authentik's ``email_verified``, a Microsoft personal account or a token with
   ``xms_edov``). A password sign-up proves nothing about its email, so on its
   own it can't match the list.
 * An invite is proof of its email. With a proved email, any open invite to

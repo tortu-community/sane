@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """oauth-connect — every way in and every outside account, on Authlib.
 
-The built-in plugin that owns Google and Microsoft sign-in (``oauth``) and
+The built-in plugin that owns Google, Microsoft and Authentik sign-in (``oauth``) and
 magic-link sign-in (``magic_link``), and connecting outside accounts
 (``connect``), with the shared OAuth machinery in ``flows``. Password
 sign-in stays in ``sane_core.auth``.

@@ -191,6 +191,14 @@ def test_plugin_that_failed_to_load_refuses() -> None:
             ],
         ),
         (
+            {"auth_authentik_enabled": False},
+            ["Authentik is off (AUTH_AUTHENTIK_ENABLED=false)"],
+        ),
+        (
+            {"auth_authentik_enabled": True},
+            ["Authentik has no AUTH_AUTHENTIK_URL/AUTH_AUTHENTIK_SLUG"],
+        ),
+        (
             {"auth_magic_link_enabled": False},
             ["magic link is off (AUTH_MAGIC_LINK_ENABLED=false)"],
         ),

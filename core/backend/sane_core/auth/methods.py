@@ -94,7 +94,7 @@ def _reasons(settings: Settings) -> list[str]:
         "this isn't a demo site, so there is no demo sign-in (DEMO=false)",
     ]
     if plugin_registry.get(SIGN_IN_PLUGIN_ID) is None:
-        what = "the oauth-connect plugin (Google, Microsoft and magic-link sign-in)"
+        what = "the oauth-connect plugin (Google, Microsoft, Authentik and magic-link sign-in)"
         if SIGN_IN_PLUGIN_ID in settings.plugins_disabled:
             reasons.append(f"{what} is turned off in SANE_PLUGINS_DISABLED")
         else:
@@ -102,6 +102,13 @@ def _reasons(settings: Settings) -> list[str]:
         return reasons
     reasons.append(_oauth_reason("Google", settings.auth_google_enabled, "GOOGLE"))
     reasons.append(_oauth_reason("Microsoft", settings.auth_microsoft_enabled, "MICROSOFT"))
+    if settings.auth_authentik_enabled:
+        reasons.append(
+            "Authentik has no AUTH_AUTHENTIK_URL/AUTH_AUTHENTIK_SLUG/"
+            "AUTH_AUTHENTIK_CLIENT_ID/AUTH_AUTHENTIK_CLIENT_SECRET"
+        )
+    else:
+        reasons.append("Authentik is off (AUTH_AUTHENTIK_ENABLED=false)")
     reasons.append(_magic_link_reason(settings))
     return reasons
 
