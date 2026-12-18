@@ -131,6 +131,10 @@ WORKDIR /app
 # dependencies (--package), without the workspace members themselves.
 # `--extra heic` turns HEIC on in this image (pillow-heif, decode only; see
 # stage 1); outside the image the extra stays opt-in.
+# AI is opt-in: the image has no model client unless built with
+# --build-arg SANE_AI=true, which adds the `ai` extra (PydanticAI). The
+# Design Agent then still needs SANE_MODEL_PROVIDER at run time.
+ARG SANE_AI=false
 COPY pyproject.toml uv.lock ./
 COPY cli/pyproject.toml cli/
 COPY plugins/maps/pyproject.toml plugins/maps/
@@ -138,14 +142,14 @@ COPY plugins/costs/pyproject.toml plugins/costs/
 COPY core/backend/pyproject.toml core/backend/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --package sane-core --extra heic --no-binary-package pillow-heif \
-        --no-install-workspace
+        $( [ "$SANE_AI" = true ] && echo --extra ai ) --no-install-workspace
 
 # Now copy the backend source and install sane-core into the venv as a
 # regular (non-editable) package, so the runtime needs no workspace layout.
 COPY core/backend/ core/backend/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --package sane-core --extra heic --no-binary-package pillow-heif \
-        --no-editable
+        $( [ "$SANE_AI" = true ] && echo --extra ai ) --no-editable
 
 # ---------------------------------------------------------------------------
 # Stage 3 — runtime

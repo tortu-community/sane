@@ -7,7 +7,7 @@ license = "Apache-2.0"
 dependencies = [
     # The substrate pin. Mutated only by humans (adopt phase, ADR_S0001 §2);
     # sane-cli never auto-bumps it.
-    "sane-core=={{ sane_core_version }}",
+    "sane-core{% if ai_provider | default('none') != 'none' %}[ai]{% endif %}=={{ sane_core_version }}",
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
 ]

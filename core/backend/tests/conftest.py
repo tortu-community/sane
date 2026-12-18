@@ -53,6 +53,10 @@ os.environ.setdefault("I18N_OVERRIDES_REFRESH_SECONDS", "0")
 # skip the DNS-based private-address check so they never need real DNS. The
 # SSRF tests turn it back on explicitly.
 os.environ.setdefault("REGISTRY_ALLOW_PRIVATE_URLS", "true")
+# AI is opt-in (off in a default install). The suite turns it on so the
+# Design Agent loads and its tests run; tests/plugins/test_ai_opt_in.py
+# boots without it.
+os.environ.setdefault("SANE_MODEL_PROVIDER", "anthropic")
 
 # Auth-providers feature: keep test defaults quiet. Each method-flag tests
 # its own behavior by setting AUTH_*_ENABLED + credentials explicitly. The

@@ -63,7 +63,7 @@ that need secrets run through `scripts/with-secrets.sh`; `scripts/dev.sh` does
 this for you. Then edit `.env`:
 - Paste the generated values into `SECRET_KEY` and `CONNECTIONS_MASTER_KEY`
 - Set `POSTGRES_PASSWORD` (any value; it is the dev database's password)
-- (Optional) Add `ANTHROPIC_API_KEY` to activate the Design Agent
+- (Optional) AI is off by default. To turn on the Design Agent, install the `ai` extra (`uv sync --extra ai`) and set `SANE_MODEL_PROVIDER` to `anthropic` (with `ANTHROPIC_API_KEY`), `openai` (with `OPENAI_API_KEY`), or `local` for a model server you run yourself, with `SANE_LOCAL_MODEL_URL` (see `.env.example`; new to local AI: https://sane.build/local-ai)
 - (Optional) Plugin-host controls: `SANE_PLUGINS_DISABLED`, `SANE_PYPROJECT_PATH` — see `.env.example`
 
 ---

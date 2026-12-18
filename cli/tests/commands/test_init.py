@@ -94,9 +94,9 @@ def test_prompt_flow_with_defaults(stubbed_phases, workdir, monkeypatch):
     monkeypatch.setenv("SANE_CLI_ASSUME_TTY", "1")
     # Directory name "demoapp" validates as a prefix -> offered as default (accept
     # with blank line), then the hostname answer, then the secrets choice (1 = a
-    # .env file, then y to keep keys in plain text) and Enter for each of the
-    # three generated keys.
-    result = runner.invoke(app, ["init", "demoapp"], input="\ndemo.example.com\n1\ny\n\n\n\n")
+    # .env file, then y to keep keys in plain text), Enter for no AI, and Enter
+    # for each of the three generated keys.
+    result = runner.invoke(app, ["init", "demoapp"], input="\ndemo.example.com\n1\ny\n\n\n\n\n")
     assert result.exit_code == 0, combined_output(result)
     assert "App prefix" in result.output
     assert "Production hostname" in result.output
@@ -109,7 +109,7 @@ def test_prompt_invalid_value_reprompts_with_rule(stubbed_phases, workdir, monke
     result = runner.invoke(
         app,
         ["init", "demoapp"],
-        input="BAD PREFIX\ndemo\nNOT A HOST\ndemo.example.com\n1\ny\n\n\n\n",
+        input="BAD PREFIX\ndemo\nNOT A HOST\ndemo.example.com\n1\ny\n\n\n\n\n",
     )
     assert result.exit_code == 0, combined_output(result)
     assert "Invalid app prefix" in result.output
@@ -439,7 +439,7 @@ def test_smoke_gets_generated_keys_that_match_env(stubbed_phases, workdir, monke
 def test_prompt_secrets_typed_value_is_kept_and_hidden(stubbed_phases, workdir, monkeypatch):
     monkeypatch.setenv("SANE_CLI_ASSUME_TTY", "1")
     result = runner.invoke(
-        app, ["init", "demoapp"], input="demo\ndemo.example.com\n1\ny\ntyped-app-key\n\n\n"
+        app, ["init", "demoapp"], input="demo\ndemo.example.com\n1\ny\n\ntyped-app-key\n\n\n"
     )
     assert result.exit_code == 0, combined_output(result)
     assert "Where will this app's secrets live?" in combined_output(result)
@@ -530,7 +530,7 @@ def test_prompt_has_no_default_and_env_needs_a_yes(stubbed_phases, workdir, monk
         app,
         ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
         + ["--op-vault", "vault123"],
-        input="\n1\nn\n2\ndev\nn\n",
+        input="\n1\nn\n2\n\ndev\nn\n",
     )
     assert result.exit_code == 0, combined_output(result)
     output = " ".join(combined_output(result).split())
@@ -541,7 +541,7 @@ def test_prompt_has_no_default_and_env_needs_a_yes(stubbed_phases, workdir, monk
 
 # --- the opt-in machine-wide sane command (installer / control surface split) ---
 
-TTY_ENV_ANSWERS = "\ndemo.example.com\n1\ny\n\n\n\n"
+TTY_ENV_ANSWERS = "\ndemo.example.com\n1\ny\n\n\n\n\n"
 INSTALL_QUESTION = "Install the sane command on this machine?"
 NON_TTY_ARGS = ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
 
@@ -609,3 +609,103 @@ def test_failed_install_leaves_the_app_and_says_how_to_retry(stubbed_phases, wor
     assert "Couldn't install the sane command: network down [x]" in output
     assert 'uv tool install "git+https://github.com/tortu-community/sane' in output
     assert (workdir / "demoapp" / "bin" / "sane").is_file()
+
+
+# ---------------------------------------------------------------------------
+# AI is opt-in (no AI unless chosen; local, Anthropic or OpenAI)
+# ---------------------------------------------------------------------------
+
+_BASE_ARGS = ["init", "demoapp", "--prefix", "demo", "--hostname", "demo.example.com"]
+
+
+def _files(workdir):
+    target = workdir / "demoapp"
+    return (
+        (target / "backend" / "pyproject.toml").read_text(),
+        (target / ".env.example").read_text(),
+        (target / ".env").read_text(),
+    )
+
+
+def test_no_ai_by_default(stubbed_phases, workdir):
+    result = runner.invoke(app, [*_BASE_ARGS, "--secrets", "env"])
+    assert result.exit_code == 0, combined_output(result)
+    pyproject, example, _env = _files(workdir)
+    assert '"sane-core==' in pyproject
+    assert "sane-core[ai]" not in pyproject
+    assert "SANE_MODEL_PROVIDER" not in example
+    assert "AI: off" in combined_output(result)
+
+
+def test_ai_local_by_flags(stubbed_phases, workdir):
+    result = runner.invoke(
+        app,
+        [
+            *_BASE_ARGS,
+            "--secrets",
+            "env",
+            "--ai",
+            "local",
+            "--ai-url",
+            "http://localhost:1234/v1/",
+            "--ai-model",
+            "qwen3-8b",
+        ],
+    )
+    assert result.exit_code == 0, combined_output(result)
+    pyproject, example, env = _files(workdir)
+    assert '"sane-core[ai]==' in pyproject
+    assert "SANE_MODEL_PROVIDER=local" in example
+    assert "SANE_LOCAL_MODEL_URL=http://localhost:1234/v1\n" in env
+    assert "SANE_MODEL_NAME=qwen3-8b" in env
+    assert "https://sane.build/local-ai" in combined_output(result)
+
+
+def test_ai_anthropic_prompt_keeps_the_key_hidden_and_in_the_secret_store(
+    stubbed_phases, workdir, monkeypatch
+):
+    monkeypatch.setenv("SANE_CLI_ASSUME_TTY", "1")
+    secret = "sk-ant-test-not-a-real-key"
+    # secrets: --secrets env given; AI: 3 = Anthropic; then the walk: three
+    # generated keys (Enter) and the API key.
+    result = runner.invoke(
+        app,
+        [*_BASE_ARGS, "--secrets", "env"],
+        input=f"3\n\n\n\n{secret}\n",
+    )
+    assert result.exit_code == 0, combined_output(result)
+    pyproject, example, env = _files(workdir)
+    assert '"sane-core[ai]==' in pyproject
+    assert "SANE_MODEL_PROVIDER=anthropic" in example
+    assert "ANTHROPIC_API_KEY=\n" in example
+    assert f"ANTHROPIC_API_KEY={secret}" in env
+    output = combined_output(result)
+    assert secret not in output
+    assert "billed per token" in output
+    assert "Sign in with ChatGPT" in output
+
+
+def test_ai_prompt_offers_the_local_guide(stubbed_phases, workdir, monkeypatch):
+    monkeypatch.setenv("SANE_CLI_ASSUME_TTY", "1")
+    # AI: 2 = local; Enter for the default address and model; three keys.
+    result = runner.invoke(app, [*_BASE_ARGS, "--secrets", "env"], input="2\n\n\n\n\n\n\n")
+    assert result.exit_code == 0, combined_output(result)
+    assert "New to local AI? See how to set it up: https://sane.build/local-ai" in (
+        combined_output(result)
+    )
+    _pyproject, _example, env = _files(workdir)
+    assert "SANE_LOCAL_MODEL_URL=http://localhost:11434/v1" in env
+    assert "SANE_MODEL_NAME=llama3.2" in env
+
+
+def test_unknown_ai_choice_is_refused(stubbed_phases, workdir):
+    result = runner.invoke(app, [*_BASE_ARGS, "--secrets", "env", "--ai", "gemini"])
+    assert result.exit_code != 0
+    assert "Unknown AI choice" in combined_output(result)
+
+
+def test_ai_url_needs_ai_local(stubbed_phases, workdir):
+    result = runner.invoke(
+        app, [*_BASE_ARGS, "--secrets", "env", "--ai-url", "http://localhost:1234/v1"]
+    )
+    assert result.exit_code != 0

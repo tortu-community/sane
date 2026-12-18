@@ -11,6 +11,14 @@ manifest field, or contract surface is MAJOR).
 
 ### Added
 
+- **AI is a choice at `sane init`, off by default.** A new question (and
+  `--ai none|local|anthropic|openai`, with `--ai-url` / `--ai-model` for a
+  local server) explains each option: a model server you run yourself (free,
+  private; links the guide at https://sane.build/local-ai), or an Anthropic or
+  OpenAI API key, billed per token. Choosing AI makes the app depend on
+  `sane-core[ai]` and adds an AI block to `.env.example`; the API key is asked
+  for with the other secrets and stored where they are, never shown. It also
+  says why there is no Claude or ChatGPT plan sign-in.
 - **Secrets provider plugins.** The secrets runner every app gets
   (`scripts/secrets/run.py`) now drives providers through interface version 1
   (`references`, `launch`, `check`, and optional `resolve`, `list`, `store`,

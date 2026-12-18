@@ -27,6 +27,7 @@ from __future__ import annotations
 import contextlib
 import enum
 import importlib.metadata
+import importlib.util
 import logging
 import re
 import tomllib
@@ -60,6 +61,18 @@ _VERSION_PIN_RE = re.compile(r"\d+(\.\d+){0,2}([.+-][0-9A-Za-z.+-]*)?")
 
 #: ``PluginStatus.reason`` for a plugin not imported because it was switched off.
 SWITCHED_OFF = "switched_off"
+
+#: sane-core's AI built-ins. AI is opt-in: a default install has none of it.
+#: Each is skipped before import unless SANE_MODEL_PROVIDER is set
+#: (:data:`AI_OFF`) and the ``ai`` extra is installed (:data:`AI_NOT_INSTALLED`).
+AI_PLUGINS: frozenset[str] = frozenset({"design-agent"})
+AI_OFF = "ai_off"
+AI_NOT_INSTALLED = "ai_not_installed"
+
+
+def _ai_installed() -> bool:
+    """True when the ``ai`` extra's model library can be imported."""
+    return importlib.util.find_spec("pydantic_ai") is not None
 
 
 class PluginLoadError(RuntimeError):
@@ -275,38 +288,66 @@ def _route_boundary(
 # ---------------------------------------------------------------------------
 
 
+def _skip_reason(
+    plugin_id: str,
+    dist_name: str,
+    disabled_ids: set[str],
+    switched_off: frozenset[str],
+    *,
+    ai_enabled: bool,
+) -> str | None:
+    """Why a discovered plugin is not imported at all, or None to load it.
+
+    1. Opt-out flag (research R4).
+    2. Switched off in settings: not imported, so its code and its optional
+       dependencies stay out of the process. Built-ins can't be switched
+       (shared code stays on).
+    3. AI is opt-in: sane-core's AI built-ins stay out unless the operator
+       chose a model provider and installed the ``ai`` extra.
+    """
+    if plugin_id in disabled_ids:
+        logger.info("plugin.skipped reason=disabled id=%s", plugin_id)
+        return "disabled"
+    if plugin_id in switched_off and dist_name != CORE_DISTRIBUTION:
+        logger.info("plugin.skipped reason=switched_off id=%s", plugin_id)
+        return SWITCHED_OFF
+    if plugin_id not in AI_PLUGINS or dist_name != CORE_DISTRIBUTION:
+        return None
+    if not ai_enabled:
+        logger.info("plugin.skipped reason=ai_off id=%s", plugin_id)
+        return AI_OFF
+    if not _ai_installed():
+        logger.warning(
+            "plugin.skipped reason=ai_not_installed id=%s — SANE_MODEL_PROVIDER is "
+            "set but the ai extra isn't installed; depend on sane-core[ai]",
+            plugin_id,
+        )
+        return AI_NOT_INSTALLED
+    return None
+
+
 def _load_one(
     ep,
     pins: dict[str, str],
     disabled_ids: set[str],
     api_router: APIRouter | None,
     switched_off: frozenset[str] = frozenset(),
+    *,
+    ai_enabled: bool = False,
 ) -> PluginStatus:
     dist = getattr(ep, "dist", None)
     dist_name = getattr(dist, "name", None) or "unknown"
     dist_version = getattr(dist, "version", None) or "0.0.0"
 
-    # 1. Opt-out flag (research R4) — before load, after discovery.
-    if ep.name in disabled_ids:
-        logger.info("plugin.skipped reason=disabled id=%s", ep.name)
+    # 1. Skipped before load, after discovery: the opt-out flag, an admin's
+    # switch, or AI that the operator hasn't chosen (see _skip_reason).
+    skip = _skip_reason(ep.name, dist_name, disabled_ids, switched_off, ai_enabled=ai_enabled)
+    if skip is not None:
         return PluginStatus(
             plugin_id=ep.name,
             distribution=dist_name,
             state=PluginState.SKIPPED,
-            reason="disabled",
-            distribution_version=dist_version,
-        )
-
-    # 1b. Switched off in settings: not imported, so its code and its
-    # optional dependencies stay out of the process. Built-ins can't be
-    # switched (shared code stays on).
-    if ep.name in switched_off and dist_name != CORE_DISTRIBUTION:
-        logger.info("plugin.skipped reason=switched_off id=%s", ep.name)
-        return PluginStatus(
-            plugin_id=ep.name,
-            distribution=dist_name,
-            state=PluginState.SKIPPED,
-            reason=SWITCHED_OFF,
+            reason=skip,
             distribution_version=dist_version,
         )
 
@@ -468,7 +509,17 @@ def load_plugins(
     else:
         off = frozenset()
 
-    statuses = [_load_one(ep, pins, disabled_ids, api_router, off) for ep in eps]
+    statuses = [
+        _load_one(
+            ep,
+            pins,
+            disabled_ids,
+            api_router,
+            off,
+            ai_enabled=getattr(settings, "ai_enabled", False),
+        )
+        for ep in eps
+    ]
 
     _STATUSES[:] = statuses
     _STATE["loaded"] = True
