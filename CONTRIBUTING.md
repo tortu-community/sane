@@ -44,6 +44,8 @@ dependencies change.
   year, the release number (`00` until the first public release) and a
   three-digit commit number. Look at the latest commit and the open pull
   requests for the next free number.
+  A number used twice or skipped by mistake stays as it is; add it to
+  [docs/HISTORY.md](docs/HISTORY.md#commit-numbers-that-break-the-pattern).
 - The description is the squash commit's body: `* ` bullets, one short point
   per line.
 - A change to sane-core adds a changelog fragment in `core/changes/` instead

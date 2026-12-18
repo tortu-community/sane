@@ -42,3 +42,19 @@ separate private repository, not here.
 Changes after the import commit are ordinary commits and pull requests,
 reviewed like any other change. See the git log and
 [the changelog](../core/CHANGELOG.md).
+
+## Commit numbers that break the pattern
+
+Each squash commit's title starts with the next `YY.RN.CN` number (see
+[CONTRIBUTING](../CONTRIBUTING.md#pull-requests)). A number is taken when a
+pull request is opened, so pull requests can merge out of number order;
+that is expected and not listed here. Two slips are already in `main`, and
+history is not rewritten to fix them, so they stay as they are:
+
+| Number | What happened |
+|--------|---------------|
+| `26.00.222` | Never used. `main` goes from `26.00.221` to `26.00.223`. |
+| `26.00.287` | Used twice: `d8f6f9c` "docs: point Bugout and Stax links at tortu-ai" (#76, 7 December) and `acd566d` "chore: name tortu-community/sane, Sane's new home" (#77, 8 December). Name either one by its commit hash or pull request number. |
+
+The sequence carries on from the highest number used, so no later commit
+reuses either of these.
