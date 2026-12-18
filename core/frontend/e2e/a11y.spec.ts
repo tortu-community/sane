@@ -211,7 +211,7 @@ for (const theme of THEMES) {
         "aria-sort",
         "ascending",
       );
-      await page.getByRole("button", { name: "View a11y-guest@example.com" }).click();
+      await page.getByRole("button", { name: "View a11y-guest", exact: true }).click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByText("Groups", { exact: true })).toBeVisible();
       await expectNoViolations(page, testInfo, "admin-users-detail");
@@ -219,7 +219,7 @@ for (const theme of THEMES) {
 
     test("admin, users, delete asks first", async ({ page }, testInfo) => {
       await page.goto("/admin/users");
-      await page.getByRole("button", { name: "Delete a11y-guest@example.com" }).click();
+      await page.getByRole("button", { name: "Delete a11y-guest", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Delete this user?" });
       await expect(dialog).toBeVisible();
       await expectNoViolations(page, testInfo, "admin-users-confirm");
