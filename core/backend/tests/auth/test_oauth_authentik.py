@@ -509,3 +509,19 @@ async def test_dependency_reads_the_callers_groups(
     groups = await get_provider_groups(row)
     assert groups.has("confirmers")
     assert groups.source == "authentik"
+
+
+def test_a_timestamp_without_a_zone_is_read_as_utc() -> None:
+    now = datetime.now(UTC)
+    row = Session(
+        user_id="u",
+        token_hash="h",
+        expires_at=now,
+        provider_groups=["confirmers"],
+        provider_groups_from="authentik",
+        provider_groups_at=(now - timedelta(minutes=1)).replace(tzinfo=None),
+    )
+    groups = provider_groups_for(row, now=now)
+    assert groups.has("confirmers")
+    assert groups.checked_at is not None
+    assert groups.checked_at.tzinfo is UTC
