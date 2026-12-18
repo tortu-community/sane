@@ -107,6 +107,8 @@ async def test_users_list_search_sort_page(world: World) -> None:
         "id",
         "email",
         "display_name",
+        "username",
+        "username_provisional",
         "is_sane_admin",
         "created_at",
         "deleted_at",

@@ -42,6 +42,7 @@ from sane_core.tenancy.models import (
     Role,
     Tenant,
 )
+from sane_core.users.names import Person
 
 INVITE_TTL = timedelta(days=7)
 
@@ -228,17 +229,27 @@ async def list_members(session: AsyncSession, tenant_id: str) -> list[Membership
     return list(result.scalars())
 
 
-async def list_members_with_email(
+async def list_members_with_people(
     session: AsyncSession, tenant_id: str
-) -> list[tuple[Membership, str]]:
-    """Like :func:`list_members`, paired with each member's email."""
+) -> list[tuple[Membership, Person]]:
+    """Like :func:`list_members`, paired with each member's email, name and username."""
     result = await session.execute(
-        select(Membership, User.email)
+        select(Membership, User.email, User.display_name, User.username)
         .join(User, User.id == Membership.user_id)
         .where(Membership.tenant_id == tenant_id, Membership.status != MembershipStatus.REMOVED)
         .order_by(Membership.created_at)
     )
-    return [(membership, email) for membership, email in result.all()]
+    return [
+        (membership, Person(email=email, display_name=display_name, username=username))
+        for membership, email, display_name, username in result.all()
+    ]
+
+
+async def list_members_with_email(
+    session: AsyncSession, tenant_id: str
+) -> list[tuple[Membership, str]]:
+    """Like :func:`list_members`, paired with each member's email."""
+    return [(m, person.email) for m, person in await list_members_with_people(session, tenant_id)]
 
 
 async def _approved_admin_count(session: AsyncSession, tenant_id: str) -> int:
@@ -366,15 +377,26 @@ async def request_to_join(session: AsyncSession, *, user: User, tenant_id: str) 
     return membership
 
 
-async def list_join_requests(session: AsyncSession, tenant_id: str) -> list[tuple[Membership, str]]:
-    """The group's pending requests, oldest first, each with the asker's email."""
+async def list_join_requests_with_people(
+    session: AsyncSession, tenant_id: str
+) -> list[tuple[Membership, Person]]:
+    """The group's pending requests, oldest first, each with the asker's email and names."""
     result = await session.execute(
-        select(Membership, User.email)
+        select(Membership, User.email, User.display_name, User.username)
         .join(User, User.id == Membership.user_id)
         .where(Membership.tenant_id == tenant_id, Membership.status == MembershipStatus.PENDING)
         .order_by(Membership.updated_at, Membership.created_at)
     )
-    return [(membership, email) for membership, email in result.all()]
+    return [
+        (membership, Person(email=email, display_name=display_name, username=username))
+        for membership, email, display_name, username in result.all()
+    ]
+
+
+async def list_join_requests(session: AsyncSession, tenant_id: str) -> list[tuple[Membership, str]]:
+    """The group's pending requests, oldest first, each with the asker's email."""
+    rows = await list_join_requests_with_people(session, tenant_id)
+    return [(m, person.email) for m, person in rows]
 
 
 async def _require_pending(session: AsyncSession, *, tenant_id: str, user_id: str) -> Membership:

@@ -25,6 +25,7 @@ from sane_core.auth.service import (
 from sane_core.config import get_settings
 from sane_core.connections import crypto
 from tests.auth.conftest import Clock, totp_code
+from tests.usernames import username_for
 
 pytestmark = pytest.mark.usefixtures("two_step_key")
 
@@ -35,7 +36,10 @@ TS = f"{AUTH}/two-step"
 
 
 async def _register(client: AsyncClient, email: str = EMAIL) -> None:
-    resp = await client.post(f"{AUTH}/register", json={"email": email, "password": PASSWORD})
+    resp = await client.post(
+        f"{AUTH}/register",
+        json={"email": email, "username": username_for(email), "password": PASSWORD},
+    )
     assert resp.status_code == 201, resp.text
 
 

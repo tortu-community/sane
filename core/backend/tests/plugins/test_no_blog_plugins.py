@@ -33,6 +33,7 @@ from sane_core.registry import service as registry_service
 from sane_core.registry.schemas import ManifestSchema
 from sane_core.workspace import aggregator as aggregator_module
 from tests.plugins.fixtures import write_pyproject
+from tests.usernames import username_for
 
 EMAIL = "bare-substrate@example.com"
 PASSWORD = "correct-horse-battery-staple"
@@ -94,7 +95,8 @@ def _master_key(monkeypatch: pytest.MonkeyPatch):
 
 async def _register_user(client: AsyncClient) -> None:
     response = await client.post(
-        "/api/v1/auth/register", json={"email": EMAIL, "password": PASSWORD}
+        "/api/v1/auth/register",
+        json={"email": EMAIL, "username": username_for(EMAIL), "password": PASSWORD},
     )
     assert response.status_code == 201
 

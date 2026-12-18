@@ -5,6 +5,7 @@ from __future__ import annotations
 from httpx import AsyncClient
 
 from sane_core.themes.models import Theme
+from tests.usernames import username_for
 
 EMAIL = "designer@example.com"
 PASSWORD = "correct-horse-battery-staple"
@@ -12,7 +13,8 @@ PASSWORD = "correct-horse-battery-staple"
 
 async def _register(client: AsyncClient) -> None:
     response = await client.post(
-        "/api/v1/auth/register", json={"email": EMAIL, "password": PASSWORD}
+        "/api/v1/auth/register",
+        json={"email": EMAIL, "username": username_for(EMAIL), "password": PASSWORD},
     )
     assert response.status_code == 201
 
@@ -260,7 +262,7 @@ async def test_activate_unknown_returns_404(client: AsyncClient) -> None:
 async def test_other_users_themes_not_visible(client: AsyncClient) -> None:
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "u1@example.com", "password": PASSWORD},
+        json={"email": "u1@example.com", "username": "u1-user", "password": PASSWORD},
     )
     await client.post(
         "/api/v1/themes",
@@ -271,7 +273,7 @@ async def test_other_users_themes_not_visible(client: AsyncClient) -> None:
     client.cookies.clear()
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "u2@example.com", "password": PASSWORD},
+        json={"email": "u2@example.com", "username": "u2-user", "password": PASSWORD},
     )
     listing = await client.get("/api/v1/themes")
     names = [t["name"] for t in listing.json()]

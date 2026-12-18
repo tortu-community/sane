@@ -15,12 +15,14 @@
       "email": "Correo electrónico",
       "password": "Contraseña",
       "copy": "Copiar",
-      "copied": "Copiado"
+      "copied": "Copiado",
+      "username": "Nombre de usuario"
     },
     "validation": {
       "email": "Escribe un correo electrónico válido",
       "passwordRequired": "La contraseña es obligatoria",
-      "passwordMin": "La contraseña debe tener al menos {min} caracteres"
+      "passwordMin": "La contraseña debe tener al menos {min} caracteres",
+      "username": "Usa de 3 a 150 letras, dígitos, puntos, guiones bajos o guiones."
     },
     "login": {
       "title": {
@@ -67,7 +69,8 @@
         "label": "Envíame un enlace para iniciar sesión",
         "sending": "Enviando…",
         "send": "Enviar enlace de inicio de sesión"
-      }
+      },
+      "usernameHelp": "Lo que ven los demás aquí en lugar de tu correo. Letras, dígitos, puntos, guiones bajos y guiones."
     },
     "checkEmail": {
       "title": "Revisa tu correo",
@@ -117,7 +120,11 @@
         "pictureRemoved": "Foto quitada. Ahora se muestran tus iniciales.",
         "uploadFailed": "No se pudo actualizar tu foto. Inténtalo de nuevo.",
         "removeFailed": "No se pudo quitar tu foto. Inténtalo de nuevo.",
-        "emailHelp": "Se usa para iniciar sesión y para los avisos."
+        "emailHelp": "Se usa para iniciar sesión y para los avisos.",
+        "username": "Nombre de usuario",
+        "usernameHelpProvider": "Viene de tu proveedor de inicio de sesión. Para cambiarlo, cámbialo allí.",
+        "usernameHelpChosen": "Se muestra en lugar de tu correo cuando no tienes nombre visible. No se puede cambiar aquí.",
+        "usernameHelpProvisional": "Un nombre temporal hasta que tu proveedor de inicio de sesión envíe el tuyo."
       },
       "language": {
         "title": "Idioma",
@@ -373,7 +380,7 @@
         "tableTitle": "Todos los usuarios",
         "caption": "Usuarios",
         "empty": "Ningún usuario coincide.",
-        "search": "Buscar por correo electrónico o nombre",
+        "search": "Buscar por correo electrónico, nombre o nombre de usuario",
         "show": "Mostrar",
         "statuses": {
           "all": "Todos los usuarios",
@@ -381,22 +388,24 @@
           "deleted": "Eliminados"
         },
         "name": "Nombre visible",
+        "username": "Nombre de usuario",
         "admin": "Administrador de Sane",
         "created": "Creado",
         "deleted": "Eliminado",
         "view": "Ver",
-        "viewUser": "Ver {email}",
+        "viewUser": "Ver {name}",
         "delete": "Eliminar",
-        "deleteUser": "Eliminar {email}",
+        "deleteUser": "Eliminar {name}",
         "confirmTitle": "¿Eliminar este usuario?",
-        "confirmBody": "{email} cerrará sesión en todas partes y no podrá volver a iniciar sesión. Sus invitaciones abiertas se revocan. Sus grupos, conexiones e historial se conservan.",
+        "confirmBody": "{name} cerrará sesión en todas partes y no podrá volver a iniciar sesión. Sus invitaciones abiertas se revocan. Sus grupos, conexiones e historial se conservan.",
         "confirm": "Eliminar usuario",
-        "deletedMessage": "Se eliminó {email}.",
+        "deletedMessage": "Se eliminó {name}.",
         "loadFailed": "No se pudieron cargar los usuarios.",
         "loadOneFailed": "No se pudo cargar este usuario.",
         "user": "Usuario",
         "groups": "Grupos",
-        "noGroups": "No pertenece a ningún grupo."
+        "noGroups": "No pertenece a ningún grupo.",
+        "provisional": "provisional"
       },
       "members": {
         "title": "Miembros",
@@ -405,23 +414,24 @@
         "members": "Miembros",
         "membersCaption": "Miembros de {group}",
         "noMembers": "No hay miembros.",
+        "name": "Nombre",
         "joined": "Se unió",
         "remove": "Quitar",
-        "removeMember": "Quitar a {email}",
-        "roleFor": "Rol de {email}",
+        "removeMember": "Quitar a {name}",
+        "roleFor": "Rol de {name}",
         "confirmRemove": "¿Quitar a este miembro?",
-        "confirmRemoveBody": "{email} pierde el acceso a {group}. Lo que creó aquí se conserva y puedes volver a invitarlo.",
-        "removed": "Se quitó a {email}.",
-        "roleChanged": "{email} ahora es {role}.",
+        "confirmRemoveBody": "{name} pierde el acceso a {group}. Lo que creó aquí se conserva y puedes volver a invitarlo.",
+        "removed": "Se quitó a {name}.",
+        "roleChanged": "{name} ahora es {role}.",
         "requests": "Solicitudes para unirse",
         "noRequests": "Nadie está esperando.",
         "requested": "Solicitado",
         "approve": "Aprobar",
-        "approveRequest": "Aprobar a {email}",
+        "approveRequest": "Aprobar a {name}",
         "decline": "Rechazar",
-        "declineRequest": "Rechazar a {email}",
-        "approved": "Se admitió a {email}.",
-        "declined": "Se rechazó a {email}.",
+        "declineRequest": "Rechazar a {name}",
+        "approved": "Se admitió a {name}.",
+        "declined": "Se rechazó a {name}.",
         "invites": "Invitaciones",
         "invitesCaption": "Invitaciones abiertas",
         "noInvites": "No hay invitaciones abiertas.",
@@ -450,7 +460,7 @@
         "action": "Acción",
         "actionHint": "Exacta (user.delete) o un prefijo que termina en punto (membership.).",
         "actor": "Autor",
-        "actorHint": "Una dirección de correo electrónico o un id.",
+        "actorHint": "Una dirección de correo electrónico, un nombre de usuario o un id.",
         "from": "Desde",
         "to": "Hasta",
         "scope": "Filas de",
@@ -539,6 +549,15 @@
         "restarted": "El servidor se ha reiniciado.",
         "restartSlow": "El servidor aún no ha vuelto. Recarga esta página dentro de un minuto."
       }
+    },
+    "chooseUsername": {
+      "title": "Elige un nombre de usuario",
+      "description": "Los demás aquí lo ven en lugar de tu correo. No podrás cambiarlo después, así que elige uno que vayas a conservar.",
+      "help": "De 3 a 150 letras, dígitos, puntos, guiones bajos o guiones.",
+      "submit": "Guardar nombre de usuario",
+      "working": "Guardando…",
+      "failed": "No se pudo guardar tu nombre de usuario. Inténtalo de nuevo.",
+      "signOut": "Cerrar sesión"
     }
   }
 }

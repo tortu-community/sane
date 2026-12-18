@@ -8,6 +8,7 @@ from httpx import AsyncClient
 
 from sane_core.config import get_settings
 from sane_core.connections import crypto
+from tests.usernames import username_for
 
 VALID_EMAIL = "operator@example.com"
 VALID_PASSWORD = "correct-horse-battery-staple"
@@ -27,7 +28,11 @@ def _master_key(monkeypatch: pytest.MonkeyPatch):
 async def _register(client: AsyncClient) -> None:
     response = await client.post(
         "/api/v1/auth/register",
-        json={"email": VALID_EMAIL, "password": VALID_PASSWORD},
+        json={
+            "email": VALID_EMAIL,
+            "username": username_for(VALID_EMAIL),
+            "password": VALID_PASSWORD,
+        },
     )
     assert response.status_code == 201
 
@@ -135,7 +140,7 @@ async def test_list_returns_only_owners_connections(client: AsyncClient) -> None
     # User 1 creates two connections
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "u1@example.com", "password": VALID_PASSWORD},
+        json={"email": "u1@example.com", "username": "u1-user", "password": VALID_PASSWORD},
     )
     await client.post(
         "/api/v1/connections",
@@ -154,7 +159,7 @@ async def test_list_returns_only_owners_connections(client: AsyncClient) -> None
     client.cookies.clear()
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "u2@example.com", "password": VALID_PASSWORD},
+        json={"email": "u2@example.com", "username": "u2-user", "password": VALID_PASSWORD},
     )
     response = await client.get("/api/v1/connections")
     assert response.status_code == 200
@@ -185,7 +190,7 @@ async def test_get_others_connection_returns_404(client: AsyncClient) -> None:
     """Cross-user access MUST return 404 (not 403) to avoid id enumeration."""
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "owner@example.com", "password": VALID_PASSWORD},
+        json={"email": "owner@example.com", "username": "owner", "password": VALID_PASSWORD},
     )
     create = await client.post(
         "/api/v1/connections",
@@ -196,7 +201,7 @@ async def test_get_others_connection_returns_404(client: AsyncClient) -> None:
     client.cookies.clear()
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "other@example.com", "password": VALID_PASSWORD},
+        json={"email": "other@example.com", "username": "other", "password": VALID_PASSWORD},
     )
     response = await client.get(f"/api/v1/connections/{cid}")
     assert response.status_code == 404

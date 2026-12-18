@@ -61,6 +61,10 @@ export interface AdminUser {
   id: string;
   email: string;
   display_name: string | null;
+  /** Unique ignoring case: Authentik's, chosen by the person, or provisional. */
+  username: string;
+  /** A provisional name (`user-` and 8 hex digits) the person hasn't replaced yet. */
+  username_provisional: boolean;
   is_sane_admin: boolean;
   created_at: string;
   deleted_at: string | null;
@@ -79,7 +83,13 @@ export interface AdminUserDetail extends AdminUser {
   groups: AdminUserGroup[];
 }
 
-export type UserSort = "email" | "display_name" | "created_at" | "deleted_at" | "is_sane_admin";
+export type UserSort =
+  | "email"
+  | "display_name"
+  | "username"
+  | "created_at"
+  | "deleted_at"
+  | "is_sane_admin";
 export type UserStatus = "all" | "active" | "deleted";
 
 export interface UserQuery extends PageRequest {
@@ -112,6 +122,8 @@ export interface AuditEvent {
   actor_kind: string;
   actor_id: string | null;
   actor_email: string | null;
+  /** How to show a user actor: display name, else username. */
+  actor_name?: string | null;
   acting_as_kind: string | null;
   acting_as_id: string | null;
   tenant_id: string | null;
@@ -125,7 +137,7 @@ export interface AuditEvent {
 export interface AuditQuery extends PageRequest {
   /** Exact action, or a prefix ending in a dot (`membership.`). */
   action?: string;
-  /** An actor id or a user's email. */
+  /** An actor id, a user's email or a username. */
   actor?: string;
   /** ISO time, inclusive. */
   since?: string;

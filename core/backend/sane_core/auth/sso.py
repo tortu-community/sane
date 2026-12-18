@@ -19,6 +19,7 @@ Token claims:
     iss   issuer (the hub instance's base_url)
     sub   user id (UUID)
     email
+    preferred_username   the user's username, once it is chosen (never a provisional one)
     aud   audience (satellite app id, if scoped)
     iat   issued-at
     exp   expires-at
@@ -147,6 +148,12 @@ def issue_token(
         "exp": int((now + timedelta(minutes=exp_minutes)).timestamp()),
         "jti": secrets.token_hex(16),
     }
+    if not user.username_provisional:
+        # The username, so a satellite can show it rather than the email
+        # (OIDC's standard claim name). A provisional one is left out: it
+        # changes once the person chooses, so it can't name them in another
+        # app's records.
+        payload["preferred_username"] = user.username
     if audience is not None:
         payload["aud"] = audience
 

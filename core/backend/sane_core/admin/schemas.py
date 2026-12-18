@@ -53,6 +53,8 @@ class AdminUserOut(BaseModel):
     id: str
     email: str
     display_name: str | None
+    username: str  # unique ignoring case; Authentik's, chosen, or provisional
+    username_provisional: bool  # a provisional name, not chosen yet
     is_sane_admin: bool
     created_at: datetime
     deleted_at: datetime | None
@@ -67,6 +69,8 @@ class AdminUserOut(BaseModel):
             id=user.id,
             email=user.email,
             display_name=user.display_name,
+            username=user.username,
+            username_provisional=user.username_provisional,
             is_sane_admin=user.is_sane_admin,
             created_at=user.created_at,
             deleted_at=user.deleted_at,
@@ -101,6 +105,9 @@ class AuditEventOut(BaseModel):
     actor_kind: str
     actor_id: str | None
     actor_email: str | None  # for a user actor that still exists
+    # How to show a user actor that still exists: display name, else
+    # username (sane_core.users.names.user_label).
+    actor_name: str | None = None
     acting_as_kind: str | None
     acting_as_id: str | None
     tenant_id: str | None
@@ -119,6 +126,7 @@ class AuditEventOut(BaseModel):
             actor_kind=e.actor_kind,
             actor_id=e.actor_id,
             actor_email=row.actor_email,
+            actor_name=row.actor_name,
             acting_as_kind=e.acting_as_kind,
             acting_as_id=e.acting_as_id,
             tenant_id=e.tenant_id,

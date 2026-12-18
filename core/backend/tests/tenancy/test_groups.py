@@ -380,3 +380,29 @@ async def test_group_errors_carry_their_http_status(db: AsyncSession) -> None:
         await create_group(db, owner=owner, slug="Not OK")
     assert (err.value.slug, err.value.status) == ("invalid_slug", 422)
     assert GroupError("something_new", "x").status == 400
+
+
+async def test_member_and_request_lists_by_email_still_answer_emails(db: AsyncSession) -> None:
+    """The older email-only lists answer as before, beside the ones with names."""
+    from sane_core.tenancy import groups as svc  # noqa: PLC0415
+
+    owner = await _user(db, "owner")
+    asker = await _user(db, "asker")
+    asker.username = "asks-a-lot"
+    group = await create_group(db, owner=owner, slug="home")
+    await svc.request_to_join(db, user=asker, tenant_id=group.id)
+
+    # Every membership but removed ones, the pending request included.
+    assert [email for _m, email in await svc.list_members_with_email(db, group.id)] == [
+        "owner@example.com",
+        "asker@example.com",
+    ]
+    assert [email for _m, email in await svc.list_join_requests(db, group.id)] == [
+        "asker@example.com"
+    ]
+    [(_m, person)] = await svc.list_join_requests_with_people(db, group.id)
+    assert (person.email, person.username, person.label) == (
+        "asker@example.com",
+        "asks-a-lot",
+        "asks-a-lot",
+    )

@@ -26,6 +26,7 @@ from sane_core.dev.service import (
     write_audit_log,
 )
 from sane_core.security.ratelimit import client_ip
+from sane_core.users.names import user_label
 
 router = APIRouter()
 
@@ -48,11 +49,12 @@ _AUTOMATION_TOKEN_TTL_HOURS = 1
 async def get_config(user: SaneAdminUser, db: DbSession) -> DevConfigResponse:
     config = await get_sane_config(db)
     rows = await count_audit_log_rows(db)
-    enabled_by_email = config.enabled_by.email if config.enabled_by is not None else None
+    enabled_by = config.enabled_by
     return DevConfigResponse(
         developer_tools_enabled=config.developer_tools_enabled,
         developer_tools_enabled_at=config.developer_tools_enabled_at,
-        developer_tools_enabled_by_email=enabled_by_email,
+        developer_tools_enabled_by_email=enabled_by.email if enabled_by else None,
+        developer_tools_enabled_by_name=user_label(enabled_by) if enabled_by else None,
         audit_log_rows=rows,
     )
 
@@ -81,11 +83,12 @@ async def toggle_config(
         request_params={"developer_tools_enabled": payload.developer_tools_enabled},
     )
     rows = await count_audit_log_rows(db)
-    enabled_by_email = config.enabled_by.email if config.enabled_by is not None else None
+    enabled_by = config.enabled_by
     return DevConfigResponse(
         developer_tools_enabled=config.developer_tools_enabled,
         developer_tools_enabled_at=config.developer_tools_enabled_at,
-        developer_tools_enabled_by_email=enabled_by_email,
+        developer_tools_enabled_by_email=enabled_by.email if enabled_by else None,
+        developer_tools_enabled_by_name=user_label(enabled_by) if enabled_by else None,
         audit_log_rows=rows,
     )
 

@@ -155,12 +155,13 @@ function MembersTable({
   const load = useCallback(() => listMembers(groupId), [groupId]);
   const { rows, error } = useList(load, version);
   const [removing, setRemoving] = useState<Member | null>(null);
-  const [sorting, setSorting] = useState<SortingState>([{ id: "email", desc: false }]);
+  const [sorting, setSorting] = useState<SortingState>([{ id: "name", desc: false }]);
   const [pagination, setPagination] = useState(firstPage());
 
   const columns = useMemo(
     () =>
       memberHelper.columns([
+        memberHelper.accessor("name", { header: t("members.name"), sortFn: "text" }),
         memberHelper.accessor("email", { header: t("common.email"), sortFn: "text" }),
         memberHelper.accessor("role", {
           header: t("common.role"),
@@ -172,13 +173,13 @@ function MembersTable({
               <>
                 <span className="hidden print:inline">{m.role}</span>
                 <select
-                  aria-label={t("members.roleFor", { email: m.email })}
+                  aria-label={t("members.roleFor", { name: m.name })}
                   value={m.role}
                   onChange={(e) => {
                     const role = e.target.value;
                     void report(
                       () => changeMemberRole(groupId, m.user_id, role),
-                      t("members.roleChanged", { email: m.email, role }),
+                      t("members.roleChanged", { name: m.name, role }),
                     );
                   }}
                   className={`${selectClass} print:hidden`}
@@ -210,7 +211,7 @@ function MembersTable({
                       size="xs"
                       className="print:hidden"
                       onClick={() => setRemoving(row.original)}
-                      aria-label={t("members.removeMember", { email: row.original.email })}
+                      aria-label={t("members.removeMember", { name: row.original.name })}
                     >
                       {t("members.remove")}
                     </Button>
@@ -255,13 +256,13 @@ function MembersTable({
         }}
         title={t("members.confirmRemove")}
         description={
-          removing ? t("members.confirmRemoveBody", { email: removing.email, group: groupName }) : ""
+          removing ? t("members.confirmRemoveBody", { name: removing.name, group: groupName }) : ""
         }
         confirmLabel={t("members.remove")}
         onConfirm={async () => {
           if (!removing) return;
           await removeMember(groupId, removing.user_id);
-          await report(async () => {}, t("members.removed", { email: removing.email }));
+          await report(async () => {}, t("members.removed", { name: removing.name }));
         }}
       />
     </AdminSection>
@@ -294,6 +295,7 @@ function JoinRequestsTable({
   const columns = useMemo(
     () =>
       requestHelper.columns([
+        requestHelper.accessor("name", { header: t("members.name"), sortFn: "text" }),
         requestHelper.accessor("email", { header: t("common.email"), sortFn: "text" }),
         requestHelper.accessor("requested_at", {
           header: t("members.requested"),
@@ -305,7 +307,7 @@ function JoinRequestsTable({
           header: t("common.role"),
           cell: ({ row }) => (
             <select
-              aria-label={t("members.roleFor", { email: row.original.email })}
+              aria-label={t("members.roleFor", { name: row.original.name })}
               value={chosen[row.original.user_id] ?? "member"}
               onChange={(e) =>
                 setChosen((c) => ({ ...c, [row.original.user_id]: e.target.value }))
@@ -333,10 +335,10 @@ function JoinRequestsTable({
                   onClick={() =>
                     void report(
                       () => approveJoinRequest(groupId, r.user_id, role),
-                      t("members.approved", { email: r.email }),
+                      t("members.approved", { name: r.name }),
                     )
                   }
-                  aria-label={t("members.approveRequest", { email: r.email })}
+                  aria-label={t("members.approveRequest", { name: r.name })}
                 >
                   {t("members.approve")}
                 </Button>
@@ -346,10 +348,10 @@ function JoinRequestsTable({
                   onClick={() =>
                     void report(
                       () => declineJoinRequest(groupId, r.user_id),
-                      t("members.declined", { email: r.email }),
+                      t("members.declined", { name: r.name }),
                     )
                   }
-                  aria-label={t("members.declineRequest", { email: r.email })}
+                  aria-label={t("members.declineRequest", { name: r.name })}
                 >
                   {t("members.decline")}
                 </Button>

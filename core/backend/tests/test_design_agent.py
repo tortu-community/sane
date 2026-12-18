@@ -17,6 +17,7 @@ from sane_core.plugins.builtin.design_agent import (
     build_agent,
     get_model_name,
 )
+from tests.usernames import username_for
 
 EMAIL = "designer@example.com"
 PASSWORD = "correct-horse-battery-staple"
@@ -24,7 +25,8 @@ PASSWORD = "correct-horse-battery-staple"
 
 async def _register(client: AsyncClient) -> None:
     response = await client.post(
-        "/api/v1/auth/register", json={"email": EMAIL, "password": PASSWORD}
+        "/api/v1/auth/register",
+        json={"email": EMAIL, "username": username_for(EMAIL), "password": PASSWORD},
     )
     assert response.status_code == 201
 

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useAuthStore } from "@/lib/stores/auth";
+import { userShortLabel } from "@/lib/users/label";
 import { useShellStore } from "@/lib/stores/Shell";
 import { MODULES, DOMAIN_MAP } from "@/lib/modules/Registry";
 import { MODULE_COLORS } from "@/lib/modules/Colors";
@@ -23,7 +24,7 @@ export default function DashboardPage() {
   return (
     <div>
       <h1 className="mb-1 text-xl font-bold tracking-tight">
-        {greeting}, {user?.email?.split("@")[0] ?? "there"}
+        {greeting}, {user ? userShortLabel(user) : "there"}
       </h1>
       <p className="mb-5 text-[13px] text-muted-foreground">
         Here&apos;s what&apos;s happening across your workspace.

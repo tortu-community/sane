@@ -106,7 +106,8 @@ def test_an_override_changes_the_error_message() -> None:
 
 async def test_a_signed_in_users_language_wins_over_the_header(client: AsyncClient) -> None:
     resp = await client.post(
-        "/api/v1/auth/register", json={"email": "ana@example.com", "password": PASSWORD}
+        "/api/v1/auth/register",
+        json={"email": "ana@example.com", "username": "ana", "password": PASSWORD},
     )
     assert resp.status_code == 201
     headers = {"Accept-Language": "es"}

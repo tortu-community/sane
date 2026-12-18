@@ -207,8 +207,8 @@ async def test_app_track_runs_in_its_own_schema(
     # The keys are real: a note needs an existing user and group.
     await _execute(
         db,
-        "INSERT INTO sane.users (id, email, is_sane_admin, created_at, updated_at) "
-        "VALUES ('u1', 'a@example.com', false, now(), now())",
+        "INSERT INTO sane.users (id, email, username, is_sane_admin, created_at, updated_at) "
+        "VALUES ('u1', 'a@example.com', 'ada', false, now(), now())",
     )
     await _execute(
         db,

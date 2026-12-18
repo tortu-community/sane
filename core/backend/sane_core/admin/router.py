@@ -237,7 +237,7 @@ async def list_audit(
     offset: Offset = 0,
 ) -> PageOut[AuditEventOut]:
     """Every audit row, newest first. ``action`` is exact, or a prefix ending
-    in a dot; ``actor`` is an actor id or a user's email; ``since`` and
+    in a dot; ``actor`` is an actor id, a user's email or username; ``since`` and
     ``until`` bound ``occurred_at`` (``until`` excluded)."""
     page = await svc.list_audit_events(
         db,

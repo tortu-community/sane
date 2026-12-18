@@ -32,6 +32,7 @@ from tests.plugins.fixtures import (
     WrongImplShapePlugin,
     write_pyproject,
 )
+from tests.usernames import username_for
 
 EMAIL = "loader-tester@example.com"
 PASSWORD = "correct-horse-battery-staple"
@@ -375,7 +376,8 @@ async def test_incompatible_plugin_surfaced_on_plugins_api(
     client: AsyncClient, tmp_path: Path
 ) -> None:
     response = await client.post(
-        "/api/v1/auth/register", json={"email": EMAIL, "password": PASSWORD}
+        "/api/v1/auth/register",
+        json={"email": EMAIL, "username": username_for(EMAIL), "password": PASSWORD},
     )
     assert response.status_code == 201
 

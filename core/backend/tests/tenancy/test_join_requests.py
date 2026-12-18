@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sane_core.audit.models import AuditEvent
 from sane_core.auth.models import User
 from sane_core.tenancy.models import Membership
+from tests.usernames import username_for
 
 pytestmark = pytest.mark.asvs("V2.3.1")
 
@@ -30,7 +31,8 @@ async def sign_up(app) -> AsyncGenerator[SignUp, None]:
         client = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
         clients.append(client)
         resp = await client.post(
-            "/api/v1/auth/register", json={"email": email, "password": PASSWORD}
+            "/api/v1/auth/register",
+            json={"email": email, "username": username_for(email), "password": PASSWORD},
         )
         assert resp.status_code == 201, resp.text
         return client

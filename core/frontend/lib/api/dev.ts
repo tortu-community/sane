@@ -12,6 +12,8 @@ export interface DevConfig {
   developer_tools_enabled: boolean;
   developer_tools_enabled_at: string | null;
   developer_tools_enabled_by_email: string | null;
+  /** Who turned them on: display name, else username. */
+  developer_tools_enabled_by_name?: string | null;
   audit_log_rows: number;
   audit_log_threshold: number;
 }

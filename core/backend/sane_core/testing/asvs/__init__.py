@@ -158,9 +158,12 @@ def asvs_sign_up(
     """
 
     async def sign_up(password: str | None = None) -> Account:
-        email = f"asvs-{uuid.uuid4().hex[:12]}@example.com"
+        local = f"asvs-{uuid.uuid4().hex[:12]}"
+        email = f"{local}@example.com"
         password = password if password is not None else secrets.token_urlsafe(18)
-        resp = await asvs_client.post(REGISTER, json={"email": email, "password": password})
+        resp = await asvs_client.post(
+            REGISTER, json={"email": email, "username": local, "password": password}
+        )
         if resp.status_code == 404:
             pytest.skip("password sign-up is off (AUTH_PASSWORD_ENABLED=false)")
         if resp.status_code == 403:

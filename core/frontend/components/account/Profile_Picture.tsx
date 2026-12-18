@@ -73,6 +73,7 @@ export function ProfilePicture({ user }: { user: UserPublic | null }) {
       <Avatar
         src={user?.picture_url}
         name={user?.display_name}
+        username={user?.username}
         email={user?.email}
         seed={user?.id}
         alt={t("avatarAlt")}

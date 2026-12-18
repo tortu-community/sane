@@ -12,6 +12,7 @@ from sane_core.audit import AuditEvent
 from sane_core.auth.models import Session, User
 from sane_core.auth.service import create_session, create_user
 from sane_core.config import get_settings
+from tests.usernames import username_for
 
 REGISTER = "/api/v1/auth/register"
 LOGIN = "/api/v1/auth/login"
@@ -23,7 +24,9 @@ NEW = "a-brand-new-passphrase-42"
 
 
 async def _sign_up(client: AsyncClient) -> None:
-    response = await client.post(REGISTER, json={"email": EMAIL, "password": OLD})
+    response = await client.post(
+        REGISTER, json={"email": EMAIL, "username": username_for(EMAIL), "password": OLD}
+    )
     assert response.status_code == 201, response.text
 
 

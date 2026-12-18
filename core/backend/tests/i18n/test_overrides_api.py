@@ -20,6 +20,7 @@ from sane_core.i18n import catalog
 from sane_core.i18n.models import TranslationOverride
 from sane_core.i18n.service import load_overrides, run_override_refresh_loop
 from sane_core.main import lifespan
+from tests.usernames import username_for
 
 PASSWORD = "correct-horse-battery-staple"
 API = "/api/v1/i18n"
@@ -36,7 +37,8 @@ async def sign_up(app, db_session: AsyncSession) -> AsyncGenerator[SignUp, None]
         client = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
         clients.append(client)
         resp = await client.post(
-            "/api/v1/auth/register", json={"email": email, "password": PASSWORD}
+            "/api/v1/auth/register",
+            json={"email": email, "username": username_for(email), "password": PASSWORD},
         )
         assert resp.status_code == 201, resp.text
         if admin:

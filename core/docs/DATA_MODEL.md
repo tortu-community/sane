@@ -233,7 +233,9 @@ match. A manifest without the key (sane-core's own) sets no requirement.
 | `hashed_password` | `String(255)`, null | Argon2id; null for OAuth and magic-link accounts |
 | `email_verified_at` | timestamp, null | when a provider or magic link proved the email |
 | `is_sane_admin` | bool | Sane super admin |
-| `display_name` | `String(200)`, null | shown in the UI; null means show the email |
+| `display_name` | `String(200)`, null | shown in the UI; null means show the username |
+| `username` | `String(150)` | every account has one, unique ignoring case (`uq_users_username_lower` on `lower(username)`); see "Username" below |
+| `username_provisional` | bool | true while `username` is a provisional name Sane made (`user-` and 8 random hex digits) |
 | `preferred_language` | `String(35)`, null | BCP-47 tag; null means no preference |
 | `picture_id`, `picture_small_id` | `String(32)`, null | media-store ids of the profile picture (512 and 128 px WebP); null means no picture |
 | `deleted_at` | timestamp, null | soft delete |
@@ -246,6 +248,63 @@ is one Sane ships UI strings for: `en`, `es`, `fr`
 Anything else is refused with a 422. It picks the language of the screens and
 of the API's error messages for that user, ahead of the browser's
 `Accept-Language`; see `docs/TRANSLATIONS.md`.
+
+**What Sane calls a person.** The display name; without one, the
+username. Every account has a username, so the email never shows through a
+label (the helper keeps an email fallback only as a safety net).
+`sane_core.users.user_label(user)` holds that rule (`userLabel` in the
+console's `lib/users/label.ts`), and everything that names someone uses it:
+the sidebar, the dashboard greeting, the admin user list, the members and
+join-request lists (their `name` field), the audit log's `actor_name`, the
+dev tools' `developer_tools_enabled_by_name`, the invite email's "who invited
+you", and the hub's SSO token (`preferred_username`, once the name is chosen;
+never a provisional one). The email stays the account's sign-in key: sign-in,
+invites and account linking go by it, and it is still shown on the person's
+own account page and to admins managing accounts.
+
+**Username.** Required on every account and unique ignoring case, because it
+names people in labels and in other apps' records (Docket and Bastion record
+who answered by username). The rules are in
+`sane_core.auth.username_rules`; changes go through `sane_core.auth.usernames`
+and are audited as `user.username.update` (`{"source": ...}`, never the
+names). How each account gets one:
+
+* **Authentik sign-in:** its `preferred_username`, kept when it is a string
+  of 1 to 150 characters after NFC normalization and trimming, with no
+  control, format (bidi overrides, zero-width), private-use, unassigned or
+  line-separator characters (`clean_username`). Authentik owns it: each
+  sign-in there refreshes it, the person can't change it in Sane, and a
+  missing or unusable claim keeps the stored name. A name another account
+  already has (ignoring case) doesn't fail the sign-in: the account keeps its
+  current name (a new account gets a provisional one), and
+  `user.username.conflict` is audited and a warning logged, both without the
+  names.
+* **Password sign-up:** required in the form and in `POST
+  /api/v1/auth/register`: 3 to 150 letters, digits, `.`, `_` or `-`, not the
+  shape of a provisional name (`check_chosen_username`); a bad one is a 422
+  `invalid_username`, a taken one a 409 `username_taken`, checked before the
+  email so the answer says nothing about which emails have accounts.
+* **Google, Microsoft, magic link, invites, accounts an app or script
+  makes** (`create_user` without `username`, or a bare `User()`): a
+  provisional name, `user-` and 8 random hex digits, never taken from the
+  email, with `username_provisional` true. Microsoft's `preferred_username` is
+  usually an email or UPN and Google sends none, so neither is used. An
+  invite is accepted by an account that signed in one of these ways, so it
+  gets its name the same way.
+* **Choosing one:** while the name is provisional and Authentik doesn't own
+  it (`username_editable` on `/api/v1/auth/me`), the console shows only a
+  "Choose a username" step after sign-in, and `PATCH /api/v1/auth/me` takes
+  `username` once (same rules as sign-up). After that it is fixed in the
+  screens; `PATCH` answers 409 `username_not_editable`.
+* **The CLI:** `python -m sane_core.cli users set-username EMAIL USERNAME`
+  sets any account's name (same rules) and clears the flag; for an Authentik
+  account it warns that the next sign-in there sets Authentik's name again.
+* **Existing accounts** (migration `8589dd14ab21`): each gets a provisional
+  name and the flag. Authentik accounts get their real name at their next
+  sign-in there; everyone else is asked to choose one at theirs.
+
+"Delete my data" replaces the username with a fresh provisional one (the old
+name is free again); the export includes the name and the flag.
 
 **Soft delete.** `sane_core.users.service.soft_delete_user` sets
 `deleted_at`, ends the user's sessions and revokes open invites to their
@@ -281,7 +340,9 @@ has on, built from source to decode only; see
 delete keeps the picture, like the rest of the row.
 
 The user reads and changes their own profile through `GET` and `PATCH`
-`/api/v1/auth/me` (`display_name`, `preferred_language`), downloads their
+`/api/v1/auth/me` (`display_name`, `preferred_language`, and `username` once
+while it is provisional; `GET` also answers `username_provisional`,
+`username_editable` and `username_owned_by_provider`), downloads their
 data from `GET /api/v1/auth/me/export` and deletes it, with the account,
 through `POST /api/v1/auth/me/delete` (see "Export and delete my data").
 
@@ -535,7 +596,9 @@ history outlives the users, groups and keys it names. The ORM refuses to
 update or delete a row. `record_audit` drops any `details` key whose name
 looks like a secret and refuses details over 2000 characters.
 
-Sane records these today: `user.profile.update`, `user.delete`,
+Sane records these today: `user.profile.update`, `user.username.update`,
+`user.username.conflict` (Authentik sent a name another account has),
+`user.delete`,
 `user.data.export`, `user.data.delete`, `user.password.change` (with how
 many other sessions it ended), `user.password.change_fail` (a wrong current
 password),

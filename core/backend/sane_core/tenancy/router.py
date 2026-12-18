@@ -44,6 +44,7 @@ from sane_core.security.ratelimit import rate_limit
 from sane_core.tenancy import groups as svc
 from sane_core.tenancy.groups import GroupError
 from sane_core.tenancy.models import Invite, Membership, MembershipStatus, Tenant
+from sane_core.users.names import Person, user_label
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +82,10 @@ class ActiveGroupSet(BaseModel):
 class MemberOut(BaseModel):
     user_id: str
     email: str
+    #: How to show the member: display name, else username
+    #: (sane_core.users.names.user_label).
+    name: str
+    username: str
     role: str
     status: str
     joined_at: datetime
@@ -126,6 +131,8 @@ class JoinRequestOut(BaseModel):
 class JoinRequestPending(BaseModel):
     user_id: str
     email: str
+    name: str  # display name, else username (like MemberOut.name)
+    username: str
     requested_at: datetime
 
 
@@ -181,10 +188,12 @@ def _invite_out(invite: Invite) -> InviteOut:
     )
 
 
-def _member_out(membership: Membership, email: str) -> MemberOut:
+def _member_out(membership: Membership, person: User | Person) -> MemberOut:
     return MemberOut(
         user_id=membership.user_id,
-        email=email,
+        email=person.email,
+        name=user_label(person),
+        username=person.username,
         role=membership.role_key,
         status=membership.status,
         joined_at=membership.created_at,
@@ -215,6 +224,11 @@ def _group_label(group: Tenant) -> str:
     return _CONTROL.sub(" ", name).strip()[:100]
 
 
+def _inviter_label(inviter: User) -> str:
+    """Who sent the invite, as Sane shows them (display name, else username)."""
+    return _CONTROL.sub(" ", user_label(inviter)).strip()[:200]
+
+
 async def _send_invite_email(
     settings: Settings, *, to: str, group: Tenant, inviter: User, url: str
 ) -> bool:
@@ -222,13 +236,14 @@ async def _send_invite_email(
     if not settings.email_configured:
         return False
     label = _group_label(group)
+    who = _inviter_label(inviter)
     text = (
-        f"{inviter.email} invited you to join {label}.\n\n"
+        f"{who} invited you to join {label}.\n\n"
         f"Accept the invite: {url}\n\n"
         f"The link works for 7 days, and only when you sign in as {to}."
     )
     body = (
-        f"<p>{html.escape(inviter.email)} invited you to join "
+        f"<p>{html.escape(who)} invited you to join "
         f"<strong>{html.escape(label)}</strong>.</p>"
         f'<p><a href="{html.escape(url)}">Accept the invite</a></p>'
         f"<p>The link works for 7 days, and only when you sign in as {html.escape(to)}.</p>"
@@ -334,8 +349,8 @@ async def list_members(
     access: Annotated[GroupAccess, Depends(require_group_permission("members.view"))],
     db: DbSession,
 ) -> list[MemberOut]:
-    rows = await svc.list_members_with_email(db, access.group.id)
-    return [_member_out(membership, email) for membership, email in rows]
+    rows = await svc.list_members_with_people(db, access.group.id)
+    return [_member_out(membership, person) for membership, person in rows]
 
 
 @router.patch("/{group_id}/members/{user_id}", response_model=MemberOut)
@@ -354,7 +369,7 @@ async def change_role(
         changed_by=access.user,
     )
     target = await db.get(User, membership.user_id)  # set_member_role found the membership
-    return _member_out(membership, target.email)  # type: ignore[union-attr]
+    return _member_out(membership, target)  # type: ignore[arg-type]
 
 
 @router.delete("/{group_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -388,10 +403,16 @@ async def list_join_requests(
     db: DbSession,
 ) -> list[JoinRequestPending]:
     """Requests to join that are waiting for a decision, oldest first."""
-    rows = await svc.list_join_requests(db, access.group.id)
+    rows = await svc.list_join_requests_with_people(db, access.group.id)
     return [
-        JoinRequestPending(user_id=m.user_id, email=email, requested_at=m.updated_at)
-        for m, email in rows
+        JoinRequestPending(
+            user_id=m.user_id,
+            email=person.email,
+            name=person.label,
+            username=person.username,
+            requested_at=m.updated_at,
+        )
+        for m, person in rows
     ]
 
 
@@ -414,7 +435,7 @@ async def approve_join_request(
         role_key=(body or JoinRequestApproval()).role,
     )
     target = await db.get(User, membership.user_id)  # approve_join_request loaded it
-    return _member_out(membership, target.email)  # type: ignore[union-attr]
+    return _member_out(membership, target)  # type: ignore[arg-type]
 
 
 @router.post("/{group_id}/join-requests/{user_id}/decline", status_code=status.HTTP_204_NO_CONTENT)

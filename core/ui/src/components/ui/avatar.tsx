@@ -40,17 +40,30 @@ function firstLetter(word: string): string {
 
 /**
  * The initials shown when a user has no picture: from the display name
- * ("Pat Lee" → "PL", "Pat" → "P"), else from the email's name part
- * ("pat.lee@example.com" → "PL"), else "?".
+ * ("Pat Lee" → "PL", "Pat" → "P"), else from the username their sign-in
+ * provider gave ("pat.lee" → "PL"), else from the email's name part
+ * ("pat.lee@example.com" → "PL"), else "?". The same order Sane uses to
+ * name a person.
  */
-export function avatarInitials(name?: string | null, email?: string | null): string {
+export function avatarInitials(
+  name?: string | null,
+  email?: string | null,
+  username?: string | null
+): string {
   const words = (text: string) =>
     text
       .split(/[\s._+-]+/u)
       .map(firstLetter)
       .filter(Boolean)
   const fromName = name?.trim() ? words(name.trim()) : []
-  const parts = fromName.length > 0 ? fromName : words((email ?? "").split("@")[0] ?? "")
+  const fromUsername =
+    fromName.length === 0 && username?.trim() ? words(username.trim().split("@")[0] ?? "") : []
+  const parts =
+    fromName.length > 0
+      ? fromName
+      : fromUsername.length > 0
+        ? fromUsername
+        : words((email ?? "").split("@")[0] ?? "")
   if (parts.length === 0) return "?"
   return parts.length === 1 ? parts[0] : parts[0] + parts[parts.length - 1]
 }
@@ -69,7 +82,9 @@ export interface AvatarProps extends Omit<React.HTMLAttributes<HTMLSpanElement>,
   src?: string | null
   /** Display name, for the initials. */
   name?: string | null
-  /** Email, for the initials when there is no name. */
+  /** Username from the sign-in provider, for the initials when there is no name. */
+  username?: string | null
+  /** Email, for the initials when there is no name or username. */
   email?: string | null
   /** What picks the placeholder colour; defaults to the email, then the name. */
   seed?: string | null
@@ -86,7 +101,18 @@ export interface AvatarProps extends Omit<React.HTMLAttributes<HTMLSpanElement>,
  * A user's profile picture, or their initials on a coloured circle when
  * there is none (or the picture doesn't load).
  */
-function Avatar({ src, name, email, seed, alt, size = 32, className, style, ...props }: AvatarProps) {
+function Avatar({
+  src,
+  name,
+  username,
+  email,
+  seed,
+  alt,
+  size = 32,
+  className,
+  style,
+  ...props
+}: AvatarProps) {
   const [failedSrc, setFailedSrc] = React.useState<string | null>(null)
   const showPicture = Boolean(src) && failedSrc !== src
   const colors = avatarColors(seed || email || name || "")
@@ -126,7 +152,7 @@ function Avatar({ src, name, email, seed, alt, size = 32, className, style, ...p
           onError={() => setFailedSrc(src ?? null)}
         />
       ) : (
-        <span aria-hidden="true">{avatarInitials(name, email)}</span>
+        <span aria-hidden="true">{avatarInitials(name, email, username)}</span>
       )}
     </span>
   )

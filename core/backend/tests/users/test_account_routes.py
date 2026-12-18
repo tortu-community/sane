@@ -16,6 +16,7 @@ from sane_core.config import get_settings
 from sane_core.connections import crypto
 from sane_core.connections.models import Connection
 from sane_core.users import UserDataRegistry, register_user_table, reset_user_data_registry
+from tests.usernames import username_for
 from tests.users.app_tables import Landmark
 
 PASSWORD = "correct-horse-battery-staple"
@@ -37,7 +38,8 @@ def _setup(monkeypatch: pytest.MonkeyPatch):
 
 async def _sign_up(client: AsyncClient, email: str) -> None:
     response = await client.post(
-        "/api/v1/auth/register", json={"email": email, "password": PASSWORD}
+        "/api/v1/auth/register",
+        json={"email": email, "username": username_for(email), "password": PASSWORD},
     )
     assert response.status_code == 201
     response = await client.post(

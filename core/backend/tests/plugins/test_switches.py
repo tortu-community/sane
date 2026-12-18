@@ -32,6 +32,7 @@ from tests.plugins.fixtures import (
     WellBehavedPlugin,
     write_pyproject,
 )
+from tests.usernames import username_for
 
 PASSWORD = "correct-horse-battery-staple"
 ADMIN = "/api/v1/admin"
@@ -240,7 +241,10 @@ def external_plugin(tmp_path: Path):
 
 async def _admin_client(app, db: AsyncSession, email: str, *, admin: bool) -> AsyncClient:
     client = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
-    resp = await client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD})
+    resp = await client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "username": username_for(email), "password": PASSWORD},
+    )
     assert resp.status_code == 201, resp.text
     if admin:
         uid = (await client.get("/api/v1/auth/me")).json()["id"]

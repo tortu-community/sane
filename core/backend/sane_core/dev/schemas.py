@@ -17,6 +17,9 @@ class DevConfigResponse(BaseModel):
     developer_tools_enabled: bool
     developer_tools_enabled_at: datetime | None = None
     developer_tools_enabled_by_email: EmailStr | None = None
+    #: Who turned them on, as Sane shows them: display name, else username
+    #: (:func:`sane_core.users.names.user_label`).
+    developer_tools_enabled_by_name: str | None = None
     audit_log_rows: int = 0
     audit_log_threshold: int = Field(
         default=100_000,

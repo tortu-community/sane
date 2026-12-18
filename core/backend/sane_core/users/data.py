@@ -49,6 +49,7 @@ from sqlalchemy import delete, inspect, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sane_core.auth.models import User
+from sane_core.auth.usernames import new_provisional_username
 from sane_core.database import is_soft_deletable
 
 SANE = "sane"
@@ -378,6 +379,8 @@ _ACCOUNT_FIELDS = (
     "id",
     "email",
     "display_name",
+    "username",
+    "username_provisional",
     "preferred_language",
     "email_verified_at",
     "is_sane_admin",
@@ -403,8 +406,14 @@ async def _export_account(db: AsyncSession, user: User) -> list[dict[str, Any]]:
 
 
 async def _erase_account(db: AsyncSession, user: User) -> int:
-    """Clear the profile and the password; the email stays, so it stays taken."""
+    """Clear the profile and the password; the email stays, so it stays taken.
+
+    The username can be personal, so it gives way to a fresh provisional
+    one (every account has a username); the old name is free again.
+    """
     user.display_name = None
+    user.username = await new_provisional_username(db)
+    user.username_provisional = True
     user.preferred_language = None
     user.hashed_password = None
     return 1

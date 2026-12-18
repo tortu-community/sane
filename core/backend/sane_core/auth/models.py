@@ -12,7 +12,7 @@ authenticator's TOTP secret is encrypted with the connections keys
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
 from sqlalchemy import (
@@ -20,6 +20,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -27,6 +28,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from sane_core.auth.username_rules import PROVIDERS_WITH_USERNAME, random_provisional_username
 from sane_core.database import (
     Base,
     JSONDocument,
@@ -67,8 +69,23 @@ class User(Base, SoftDeleteMixin):
     is_sane_admin: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=sa.false()
     )
-    # The name shown for this user in the UI. NULL means "use the email".
+    # The name shown for this user in the UI. NULL means "use the username"
+    # (see :func:`sane_core.users.names.user_label`).
     display_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Every account has a username, unique ignoring case (the
+    # ``uq_users_username_lower`` index on ``lower(username)``): it names the
+    # person in labels and in other apps' records. Authentik sends it
+    # (``preferred_username``) and owns it; a person types it at a password
+    # sign-up; otherwise Sane gives a provisional one (``user-`` and 8 random
+    # hex digits) and ``username_provisional`` asks the person to choose.
+    # Rules: :mod:`sane_core.auth.username_rules`; changes:
+    # :mod:`sane_core.auth.usernames`.
+    username: Mapped[str] = mapped_column(String(150), nullable=False)
+    # True while ``username`` is a provisional name Sane made up: the console
+    # asks the person to choose one (unless Authentik owns it).
+    username_provisional: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa.false()
+    )
     # A BCP-47 tag (``en``, ``es-MX``) whose language Sane ships; NULL means
     # "no preference" (the browser's language wins). Validated in
     # :mod:`sane_core.users.languages`.
@@ -105,8 +122,36 @@ class User(Base, SoftDeleteMixin):
         lazy="selectin",
     )
 
+    def __init__(self, **kwargs: Any) -> None:
+        # An account made without a username (by an app, a test, a script)
+        # still gets one: a provisional name, flagged so the person chooses.
+        # Sane's own sign-ups go through create_user, which also makes sure
+        # the name is free.
+        if kwargs.get("username") is None:
+            kwargs["username"] = random_provisional_username()
+            kwargs["username_provisional"] = True
+        super().__init__(**kwargs)
+
+    @property
+    def username_owned_by_provider(self) -> bool:
+        """Whether a sign-in provider (Authentik) owns this user's username."""
+        return any(i.provider in PROVIDERS_WITH_USERNAME for i in self.identities)
+
+    @property
+    def username_editable(self) -> bool:
+        """Whether the person may choose their username in Sane now.
+
+        Only a provisional name can be replaced, and never one a provider
+        owns: Authentik replaces it at the next sign-in there.
+        """
+        return self.username_provisional and not self.username_owned_by_provider
+
     def __repr__(self) -> str:
         return f"<User id={self.id!r} email={self.email!r}>"
+
+
+# Usernames are unique ignoring case: "Pat" and "pat" are one name.
+Index("uq_users_username_lower", sa.func.lower(User.username), unique=True)
 
 
 class Session(Base):
