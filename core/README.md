@@ -54,7 +54,7 @@ tries it; the pin change itself is a human edit and commit.
 
 | Area | What you get |
 |---|---|
-| **Sign-in** | Email and password, Google, Microsoft and magic links; account linking; hashed server-side sessions; two-step sign-in required for admins |
+| **Sign-in** | Email and password, Google, Microsoft, Authentik and magic links; account linking; hashed server-side sessions; two-step sign-in required for admins |
 | **Groups and roles** | Every app row belongs to a group and every read goes through one scoped query; admin, member and viewer roles plus the app's own |
 | **Plugins** | Entry-point discovery gated by the app's own allow-list (installed is not active); switched on per app; crash isolation; status at `GET /api/v1/plugins` |
 | **Demo mode** | `DEMO=true` turns a copy of the app into a public demo with a banner, a "Try the demo" button and fake data that resets every six hours |

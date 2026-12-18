@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""OAuth/OIDC sign-in flows (Google, Microsoft) for the oauth-connect plugin.
+"""OAuth/OIDC sign-in flows (Google, Microsoft, Authentik) for the oauth-connect plugin.
 
 Moved out of ``sane_core.auth`` (where it was hand-written on httpx) into
 the oauth-connect plugin. The shared OAuth pieces (state, PKCE, the
@@ -13,6 +13,10 @@ Implements the authorize / callback round trip per:
 - research.md R3 (Microsoft account-type config + tid-claim defense in
   depth: ``AUTH_MICROSOFT_ACCOUNT_TYPES`` picks the Entra authority and
   the tid-acceptance rule per-request, FR-005)
+- Authentik (self-hosted): endpoints and the per-provider issuer built from
+  ``AUTH_AUTHENTIK_URL`` + ``AUTH_AUTHENTIK_SLUG``; ``email_verified`` must be
+  true (Authentik 2025.10+ sends false unless a scope mapping says otherwise),
+  and ``AUTH_AUTHENTIK_REQUIRED_GROUP`` optionally gates on the groups claim
 - research.md R6 (Fernet-sealed ``oauth_state`` cookie holds state + PKCE
   verifier + provider + ``next``)
 
@@ -210,6 +214,27 @@ def _microsoft_provider(settings: Settings) -> OAuthProvider:
     )
 
 
+def _authentik_provider(settings: Settings) -> OAuthProvider:
+    """Build the Authentik provider entry for the current settings.
+
+    Authentik serves authorize and token at fixed paths for every
+    application, and JWKS and the issuer under the application's slug
+    (its default "per-provider" issuer mode). Both come from configuration,
+    never from a discovery fetch or the request.
+    """
+    base = settings.auth_authentik_url.rstrip("/")
+    slug = settings.auth_authentik_slug
+    return OAuthProvider(
+        name="authentik",
+        authorize_url=f"{base}/application/o/authorize/",
+        token_url=f"{base}/application/o/token/",
+        jwks_url=f"{base}/application/o/{slug}/jwks/",
+        issuer=f"{base}/application/o/{slug}/",
+        client_id=settings.auth_authentik_client_id,
+        client_secret=settings.auth_authentik_client_secret,
+    )
+
+
 def _provider_for(name: str, settings: Settings) -> OAuthProvider | None:
     """Return the registry entry for ``name`` if the provider is enabled.
 
@@ -223,6 +248,8 @@ def _provider_for(name: str, settings: Settings) -> OAuthProvider | None:
         )
     if name == "microsoft" and settings.microsoft_effectively_enabled:
         return _microsoft_provider(settings)
+    if name == "authentik" and settings.authentik_effectively_enabled:
+        return _authentik_provider(settings)
     return None
 
 
@@ -417,8 +444,11 @@ async def authorize(
     )
 
     # ``prompt=select_account`` keeps the consent surface honest when a
-    # user has multiple provider accounts — applied to both providers.
-    extra: dict[str, str] = {"prompt": "select_account"}
+    # user has multiple provider accounts — Google and Microsoft. Authentik
+    # doesn't define that value, and its own session picks the account.
+    extra: dict[str, str] = {}
+    if provider in ("google", "microsoft"):
+        extra["prompt"] = "select_account"
     if provider == "google":
         # Google-specific: short-lived access tokens only; sign-in asks for
         # no refresh token. Connecting a Google account for API access is a
@@ -589,9 +619,20 @@ async def callback(  # noqa: PLR0911, PLR0912, PLR0915, PLR0917 — distinct ref
     if not isinstance(email, str) or not isinstance(subject, str):
         _log_login(provider, "refused", None)
         return _login_redirect("oauth_rejected", settings)
-    if provider == "google" and claims.get("email_verified") is not True:
+    # Google and Authentik both state ``email_verified``; only true counts.
+    # Authentik sends false by default (2025.10+) until a scope mapping says
+    # the address was confirmed, so an unconfirmed address never signs in.
+    if provider in ("google", "authentik") and claims.get("email_verified") is not True:
         _log_login(provider, "refused", None)
         return _login_redirect("oauth_rejected", settings)
+
+    # --- Authentik-only group gate --------------------------------------------
+    required_group = settings.auth_authentik_required_group
+    if provider == "authentik" and required_group:
+        groups = claims.get("groups")
+        if not isinstance(groups, list) or required_group not in groups:
+            _log_login(provider, "refused", None)
+            return _login_redirect("oauth_rejected", settings)
 
     # --- Microsoft-only tid-claim enforcement (FR-005 / research.md R3) ----
     tenant_id_claim = claims.get("tid")

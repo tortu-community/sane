@@ -39,6 +39,7 @@
       "oauth": {
         "google": "Continue with Google",
         "microsoft": "Continue with Microsoft",
+        "authentik": "Continue with Authentik",
         "other": "Continue with {provider}"
       },
       "or": "or",

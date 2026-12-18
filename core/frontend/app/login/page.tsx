@@ -69,6 +69,7 @@ function noticeMessage(t: T, key: string | null): string | null {
 function oauthLabel(t: T, provider: string): string {
   if (provider === "google") return t("login.oauth.google");
   if (provider === "microsoft") return t("login.oauth.microsoft");
+  if (provider === "authentik") return t("login.oauth.authentik");
   return t("login.oauth.other", { provider });
 }
 

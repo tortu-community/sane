@@ -1,0 +1,1 @@
+**Authentik sign-in** in the oauth-connect plugin, off unless `AUTH_AUTHENTIK_ENABLED` is on with `AUTH_AUTHENTIK_URL`, `AUTH_AUTHENTIK_SLUG` and a client. It needs `email_verified=true` in the ID token, and `AUTH_AUTHENTIK_REQUIRED_GROUP` can limit sign-in to one Authentik group.
