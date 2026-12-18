@@ -154,6 +154,19 @@ class Settings(BaseSettings):
         description="How long a sign-in waits for its second step before it must start over.",
     )
 
+    # --- Provider groups (groups a sign-in provider sends, e.g. Authentik) --
+    provider_groups_max_age_minutes: int = Field(
+        default=15,
+        ge=1,
+        le=24 * 60,
+        description=(
+            "How long the groups a sign-in provider sent stay trusted on a session. "
+            "Past this, the session's provider groups count as stale (no group "
+            "matches) until the person signs in at that provider again, so someone "
+            "removed from a group there loses it here within this time."
+        ),
+    )
+
     # --- SSO (Phase 2) ----------------------------------------------------
     sso_private_key_path: Path = Path("./keys/sane_sso.pem")
     sso_token_expire_minutes: int = Field(default=15, ge=1, le=60)

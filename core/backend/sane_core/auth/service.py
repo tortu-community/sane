@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from pwdlib import PasswordHash
@@ -449,6 +451,8 @@ async def create_session(
     ip_address: str | None = None,
     ttl_hours: int | None = None,
     second_step_done: bool = False,
+    provider_groups: Iterable[object] | None = None,
+    provider_groups_from: str | None = None,
 ) -> tuple[Session, str]:
     """Create a new session for ``user`` and return (Session, raw_token).
 
@@ -466,6 +470,10 @@ async def create_session(
 
     Pass ``ttl_hours`` to override the default session lifetime — used for
     short-lived automation tokens. Defaults to ``settings.session_expire_hours``.
+
+    Pass ``provider_groups`` (with ``provider_groups_from``, the provider's
+    name) when the sign-in provider sent the person's groups; the session keeps
+    them with the time, as :func:`provider_groups_for` reads them.
 
     Raises :class:`AccountDeletedError` for a soft-deleted user.
     """
@@ -489,9 +497,99 @@ async def create_session(
         ip_address=ip_address,
         two_step_pending=pending,
     )
+    if provider_groups is not None:
+        _set_provider_groups(session, provider_groups, provider_groups_from)
     db.add(session)
     await db.flush()
     return session, raw_token
+
+
+# --- Provider groups ----------------------------------------------------------
+
+#: Most groups a session keeps from one sign-in; any past this are dropped.
+PROVIDER_GROUPS_MAX_COUNT = 500
+#: Longest group name kept; a longer one is dropped, never cut short.
+PROVIDER_GROUP_MAX_LENGTH = 255
+
+
+def clean_provider_groups(raw: object) -> list[str]:
+    """The provider's groups claim as a list of names, or [] when it isn't a list.
+
+    Keeps only non-empty strings up to :data:`PROVIDER_GROUP_MAX_LENGTH`
+    characters, without repeats, in the provider's order, and at most
+    :data:`PROVIDER_GROUPS_MAX_COUNT` of them. Dropping a name can only take a
+    group away, never add one.
+    """
+    if not isinstance(raw, (list, tuple)):
+        return []
+    seen: dict[str, None] = {}
+    for item in raw:
+        if isinstance(item, str) and 0 < len(item) <= PROVIDER_GROUP_MAX_LENGTH:
+            seen.setdefault(item, None)
+            if len(seen) >= PROVIDER_GROUPS_MAX_COUNT:
+                break
+    return list(seen)
+
+
+def _set_provider_groups(session: Session, groups: Iterable[object], source: str | None) -> None:
+    session.provider_groups = clean_provider_groups(list(groups))
+    session.provider_groups_from = (source or "")[:32] or None
+    session.provider_groups_at = datetime.now(UTC)
+
+
+async def refresh_session_provider_groups(
+    db: AsyncSession, session: Session, *, groups: Iterable[object], source: str
+) -> str:
+    """Store fresh provider groups on a signed-in session; return its new raw token.
+
+    For a person who signs in at the provider again while already signed in
+    here as the same user: the session keeps its row, lifetime and finished
+    second step, takes the groups just sent, and gets a new token (the old one
+    stops working), since what the session may do can have changed.
+    """
+    raw_token = generate_session_token()
+    session.token_hash = hash_session_token(raw_token)
+    _set_provider_groups(session, groups, source)
+    await db.flush()
+    return raw_token
+
+
+@dataclass(frozen=True)
+class ProviderGroups:
+    """The groups a sign-in provider said the person is in, as a session keeps them.
+
+    ``fresh`` is False when the session has no provider groups or they are
+    older than ``PROVIDER_GROUPS_MAX_AGE_MINUTES``; then :meth:`has` is False
+    for every group, and the app can send the person back through the
+    provider's sign-in to refresh them.
+    """
+
+    groups: frozenset[str]
+    source: str | None
+    checked_at: datetime | None
+    fresh: bool
+
+    def has(self, group: str) -> bool:
+        """True only when the groups are fresh and include ``group``."""
+        return self.fresh and group in self.groups
+
+
+def provider_groups_for(session: Session, *, now: datetime | None = None) -> ProviderGroups:
+    """Read a session's provider groups, marking them stale past the max age."""
+    checked_at = session.provider_groups_at
+    if session.provider_groups is None or checked_at is None:
+        return ProviderGroups(groups=frozenset(), source=None, checked_at=None, fresh=False)
+    if checked_at.tzinfo is None:
+        checked_at = checked_at.replace(tzinfo=UTC)
+    max_age = timedelta(minutes=get_settings().provider_groups_max_age_minutes)
+    current = now or datetime.now(UTC)
+    fresh = timedelta(0) <= current - checked_at <= max_age
+    return ProviderGroups(
+        groups=frozenset(clean_provider_groups(session.provider_groups)),
+        source=session.provider_groups_from,
+        checked_at=checked_at,
+        fresh=fresh,
+    )
 
 
 async def _session_for_token(db: AsyncSession, raw_token: str) -> Session | None:
