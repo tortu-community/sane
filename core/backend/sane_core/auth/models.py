@@ -27,7 +27,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from sane_core.database import Base, SoftDeleteMixin, new_uuid, timestamp_column
+from sane_core.database import (
+    Base,
+    JSONDocument,
+    SoftDeleteMixin,
+    new_uuid,
+    timestamp_column,
+)
 
 if TYPE_CHECKING:
     pass
@@ -140,6 +146,19 @@ class Session(Base):
     # gives the session its full lifetime and a new token.
     two_step_pending: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=sa.false()
+    )
+
+    # The groups the sign-in provider said this person is in, and when it said
+    # so. Set only by a provider that sends a groups claim (Authentik), and
+    # refreshed each time the person signs in there again. NULL for a session
+    # opened any other way. Read them through
+    # :func:`sane_core.auth.service.provider_groups_for`, which treats a list
+    # older than ``PROVIDER_GROUPS_MAX_AGE_MINUTES`` as stale, so someone
+    # removed from a group at the provider loses it here within that time.
+    provider_groups: Mapped[list[str] | None] = mapped_column(JSONDocument, nullable=True)
+    provider_groups_from: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    provider_groups_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
 
     created_at: Mapped[datetime] = timestamp_column()

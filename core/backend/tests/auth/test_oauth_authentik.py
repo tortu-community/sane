@@ -14,6 +14,9 @@ Covers:
 - AUTH_AUTHENTIK_REQUIRED_GROUP: in the group → signed in; not in it, or no
   groups claim → refused
 - off, or missing settings → 404, and the providers list leaves it out
+- the session keeps the groups claim with the time; signing in again while
+  signed in as the same user refreshes that session (new token); groups older
+  than PROVIDER_GROUPS_MAX_AGE_MINUTES are stale and match nothing
 - settings validation: URL must be an origin, slug must be a plain segment
 """
 
@@ -22,6 +25,7 @@ from __future__ import annotations
 import time
 from collections.abc import AsyncGenerator
 from contextlib import nullcontext
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -33,8 +37,13 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from sane_core.auth.deps import SESSION_COOKIE_NAME
+from sane_core.auth.deps import SESSION_COOKIE_NAME, get_provider_groups
 from sane_core.auth.models import ExternalIdentity, Session, User
+from sane_core.auth.service import (
+    PROVIDER_GROUPS_MAX_COUNT,
+    clean_provider_groups,
+    provider_groups_for,
+)
 from sane_core.config import Settings, get_settings
 from sane_core.database import get_db, reset_engine
 from sane_core.main import create_app
@@ -326,3 +335,193 @@ def test_url_trailing_slash_is_dropped() -> None:
 def test_slug_must_be_one_segment(slug: str) -> None:
     with pytest.raises(ValidationError, match="AUTH_AUTHENTIK_SLUG"):
         Settings(auth_authentik_slug=slug)
+
+
+# ---------------------------------------------------------------------------
+# provider groups kept on the session
+# ---------------------------------------------------------------------------
+
+
+async def _sign_in_with_groups(
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    groups: list[str] | None,
+    *,
+    sub: str = "authentik-sub-1",
+    email: str = "doug@example.com",
+):
+    state, sealed = await _authorize(client)
+    _patch_provider(monkeypatch, id_token=_mint_id_token(groups=groups, sub=sub, email=email))
+    resp = await _callback(client, state, sealed)
+    assert resp.status_code == 302, resp.text
+    return resp
+
+
+async def _all_sessions(sessionmaker: async_sessionmaker) -> list[Session]:
+    async with sessionmaker() as db:
+        return list((await db.execute(select(Session))).scalars().all())
+
+
+async def test_sign_in_keeps_groups_on_the_session(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    await _sign_in_with_groups(client, monkeypatch, ["staff", "confirmers", "staff", 7])  # type: ignore[list-item]
+
+    [row] = await _all_sessions(sessionmaker)
+    assert row.provider_groups == ["staff", "confirmers"]
+    assert row.provider_groups_from == "authentik"
+    assert row.provider_groups_at is not None
+    groups = provider_groups_for(row)
+    assert groups.fresh
+    assert groups.has("confirmers")
+    assert not groups.has("admins")
+
+
+async def test_no_groups_claim_keeps_an_empty_list(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    await _sign_in_with_groups(client, monkeypatch, None)
+
+    [row] = await _all_sessions(sessionmaker)
+    assert row.provider_groups == []
+    assert provider_groups_for(row).fresh
+    assert not provider_groups_for(row).has("confirmers")
+
+
+async def test_signing_in_again_refreshes_the_same_session(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    """Removed from a group at Authentik: the next sign-in there takes it away here."""
+    client, sessionmaker = oauth_app
+    first = await _sign_in_with_groups(client, monkeypatch, ["confirmers"])
+    old_token = first.cookies[SESSION_COOKIE_NAME]
+    client.cookies.set(SESSION_COOKIE_NAME, old_token)
+    [before] = await _all_sessions(sessionmaker)
+
+    second = await _sign_in_with_groups(client, monkeypatch, ["staff"])
+    new_token = second.cookies[SESSION_COOKIE_NAME]
+    assert new_token != old_token
+
+    [after] = await _all_sessions(sessionmaker)
+    assert after.id == before.id
+    assert after.expires_at == before.expires_at
+    assert after.provider_groups == ["staff"]
+    assert after.provider_groups_at >= before.provider_groups_at
+    assert not provider_groups_for(after).has("confirmers")
+
+    # The old token stopped working; the new one is the session.
+    client.cookies.set(SESSION_COOKIE_NAME, old_token)
+    assert (await client.get("/api/v1/auth/me")).status_code == 401
+    client.cookies.set(SESSION_COOKIE_NAME, new_token)
+    assert (await client.get("/api/v1/auth/me")).status_code == 200
+
+
+async def test_signing_in_as_someone_else_opens_a_new_session(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    first = await _sign_in_with_groups(client, monkeypatch, ["confirmers"])
+    client.cookies.set(SESSION_COOKIE_NAME, first.cookies[SESSION_COOKIE_NAME])
+
+    await _sign_in_with_groups(
+        client, monkeypatch, ["staff"], sub="authentik-sub-2", email="pat@example.com"
+    )
+
+    rows = await _all_sessions(sessionmaker)
+    assert len(rows) == 2
+    by_groups = sorted(r.provider_groups or [] for r in rows)
+    assert by_groups == [["confirmers"], ["staff"]]
+
+
+async def test_groups_go_stale_after_the_max_age(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    monkeypatch.setenv("PROVIDER_GROUPS_MAX_AGE_MINUTES", "15")
+    get_settings.cache_clear()
+    await _sign_in_with_groups(client, monkeypatch, ["confirmers"])
+    [row] = await _all_sessions(sessionmaker)
+    assert row.provider_groups_at is not None
+
+    later = row.provider_groups_at + timedelta(minutes=14)
+    assert provider_groups_for(row, now=later).has("confirmers")
+    stale = provider_groups_for(row, now=row.provider_groups_at + timedelta(minutes=16))
+    assert not stale.fresh
+    assert not stale.has("confirmers")
+    assert stale.groups == frozenset({"confirmers"})
+
+
+def test_session_without_provider_groups_is_never_fresh() -> None:
+    row = Session(user_id="u", token_hash="h", expires_at=datetime.now(UTC))
+    groups = provider_groups_for(row)
+    assert not groups.fresh
+    assert groups.source is None
+    assert not groups.has("anything")
+
+
+def test_groups_from_the_future_are_not_fresh() -> None:
+    """A clock that ran backwards never makes old groups look new."""
+    now = datetime.now(UTC)
+    row = Session(
+        user_id="u",
+        token_hash="h",
+        expires_at=now,
+        provider_groups=["confirmers"],
+        provider_groups_from="authentik",
+        provider_groups_at=now + timedelta(hours=1),
+    )
+    assert not provider_groups_for(row, now=now).has("confirmers")
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (None, []),
+        ("confirmers", []),
+        ({"confirmers": True}, []),
+        (["a", "", "b", "a", None, 3, "x" * 256], ["a", "b"]),
+        ([f"g{i}" for i in range(PROVIDER_GROUPS_MAX_COUNT + 5)], None),
+    ],
+)
+def test_clean_provider_groups(raw: object, expected: list[str] | None) -> None:
+    cleaned = clean_provider_groups(raw)
+    if expected is None:
+        assert len(cleaned) == PROVIDER_GROUPS_MAX_COUNT
+        assert cleaned[0] == "g0"
+    else:
+        assert cleaned == expected
+
+
+async def test_dependency_reads_the_callers_groups(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    await _sign_in_with_groups(client, monkeypatch, ["confirmers"])
+    [row] = await _all_sessions(sessionmaker)
+    groups = await get_provider_groups(row)
+    assert groups.has("confirmers")
+    assert groups.source == "authentik"
+
+
+def test_a_timestamp_without_a_zone_is_read_as_utc() -> None:
+    now = datetime.now(UTC)
+    row = Session(
+        user_id="u",
+        token_hash="h",
+        expires_at=now,
+        provider_groups=["confirmers"],
+        provider_groups_from="authentik",
+        provider_groups_at=(now - timedelta(minutes=1)).replace(tzinfo=None),
+    )
+    groups = provider_groups_for(row, now=now)
+    assert groups.has("confirmers")
+    assert groups.checked_at is not None
+    assert groups.checked_at.tzinfo is UTC

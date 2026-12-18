@@ -50,14 +50,17 @@ from joserfc import jwt as joserfc_jwt
 from joserfc.errors import JoseError
 from joserfc.jwk import KeySet
 
+from sane_core.auth.deps import SESSION_COOKIE_NAME
 from sane_core.auth.models import Session, User
 from sane_core.auth.router import _set_session_cookie
 from sane_core.auth.service import (
     AccountDeletedError,
     create_session,
     get_or_create_user_by_verified_email,
+    get_session_by_token,
     get_user_by_email,
     get_user_by_external_identity,
+    refresh_session_provider_groups,
 )
 from sane_core.auth.signup import SignupNotAllowedError
 from sane_core.config import Settings, get_settings
@@ -487,6 +490,11 @@ async def _would_link_unverified_email(
     return await get_user_by_email(db, email) is not None
 
 
+#: Providers whose ID token carries the person's groups; a session opened
+#: through one keeps them (see :func:`sane_core.auth.service.provider_groups_for`).
+PROVIDERS_WITH_GROUPS = frozenset({"authentik"})
+
+
 async def _sign_in(
     db: DbSession,
     request: Request,
@@ -504,6 +512,11 @@ async def _sign_in(
     ``xms_edov``. The sign-up gate admits only a proved email through its
     allowlist or an invite.
 
+    Authentik sends the person's groups; the session keeps them with the time.
+    When the browser is already signed in here as the same user, that session
+    takes the fresh groups and a new token instead of a second session opening,
+    so signing in at Authentik again is how an app refreshes stale groups.
+
     Raises :class:`AccountDeletedError` when the account was soft-deleted, and
     :class:`SignupNotAllowedError` when the sign-up gate refuses a new account.
     """
@@ -518,11 +531,24 @@ async def _sign_in(
         tenant_id=tid,
         email_verified=email_proved,
     )
+    groups: list[object] | None = None
+    if provider in PROVIDERS_WITH_GROUPS:
+        claim = claims.get("groups")
+        groups = claim if isinstance(claim, list) else []
+        current_token = request.cookies.get(SESSION_COOKIE_NAME)
+        current = await get_session_by_token(db, current_token) if current_token else None
+        if current is not None and current.user_id == user.id:
+            raw_token = await refresh_session_provider_groups(
+                db, current, groups=groups, source=provider
+            )
+            return user, current, raw_token
     session, raw_token = await create_session(
         db,
         user=user,
         user_agent=request.headers.get("user-agent"),
         ip_address=client_ip(request),
+        provider_groups=groups,
+        provider_groups_from=provider if groups is not None else None,
     )
     return user, session, raw_token
 

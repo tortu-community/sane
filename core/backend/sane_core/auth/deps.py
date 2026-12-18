@@ -12,7 +12,12 @@ from typing import Annotated
 from fastapi import Cookie, Depends, HTTPException, Response, status
 
 from sane_core.auth.models import Session, User
-from sane_core.auth.service import get_session_by_token, get_user_by_email
+from sane_core.auth.service import (
+    ProviderGroups,
+    get_session_by_token,
+    get_user_by_email,
+    provider_groups_for,
+)
 from sane_core.config import get_settings
 from sane_core.deps import DbSession
 from sane_core.i18n.locale import set_current_locale
@@ -87,3 +92,17 @@ async def get_current_session(
 
 CurrentSession = Annotated[Session, Depends(get_current_session)]
 """Type alias for routes that change the sign-in session itself (e.g. its active group)."""
+
+
+async def get_provider_groups(session: CurrentSession) -> ProviderGroups:
+    """The groups the sign-in provider said the caller is in (401 when signed out).
+
+    ``ProviderGroups.has(name)`` is true only while the groups are fresh, so a
+    route that gates on a provider group stops admitting someone within
+    ``PROVIDER_GROUPS_MAX_AGE_MINUTES`` of their removal at the provider.
+    """
+    return provider_groups_for(session)
+
+
+CurrentProviderGroups = Annotated[ProviderGroups, Depends(get_provider_groups)]
+"""Type alias: ``async def route(groups: CurrentProviderGroups): ...``"""
