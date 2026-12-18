@@ -510,14 +510,25 @@ class Settings(BaseSettings):
     )
 
     # --- AI / Design Agent (Phase 4) --------------------------------------
-    # Canonical SANE_* env vars (v0.1.0+).
-    sane_model_provider: Literal["anthropic", "openai", "ollama"] | None = None
+    # Off by default: AI is on only when SANE_MODEL_PROVIDER is set (and the
+    # `ai` extra is installed; see plugins/loader.py). Canonical SANE_* env vars.
+    #   anthropic  Anthropic API, ANTHROPIC_API_KEY (billed per token)
+    #   openai     OpenAI API, OPENAI_API_KEY (billed per token)
+    #   local      any OpenAI-compatible model server you run yourself (Ollama,
+    #              LM Studio, llama.cpp, Jan, LocalAI) at SANE_LOCAL_MODEL_URL
+    #   ollama     the older name for local, at OLLAMA_BASE_URL (kept working)
+    sane_model_provider: Literal["anthropic", "openai", "local", "ollama"] | None = None
     # PydanticAI model names use ``provider:model`` form — e.g.,
-    # ``anthropic:claude-sonnet-4-20250514``. Set to empty to fall back to
-    # the provider default in ``sane_core.plugins.builtin.design_agent._DEFAULT_MODELS``.
+    # ``anthropic:claude-sonnet-4-20250514``; for local, the model's own name
+    # on that server (e.g. ``llama3.2``). Empty falls back to the provider
+    # default in ``sane_core.plugins.builtin.design_agent._DEFAULT_MODELS``.
     sane_model_name: str | None = None
     anthropic_api_key: str = ""
     openai_api_key: str = ""
+    # The local server's OpenAI-compatible base URL (ends in /v1) and, only if
+    # that server asks for one, its key.
+    sane_local_model_url: str = "http://localhost:11434/v1"
+    sane_local_model_key: str = ""
     ollama_base_url: str = "http://localhost:11434"
 
     # ---------------------------------------------------------------------
@@ -597,22 +608,36 @@ class Settings(BaseSettings):
         return self.env == "test"
 
     @property
-    def model_provider(self) -> Literal["anthropic", "openai", "ollama"]:
-        """Unified model-provider accessor — reads SANE_MODEL_PROVIDER, then
-        defaults to ``anthropic``. Code should ALWAYS read
+    def ai_enabled(self) -> bool:
+        """True when SANE_MODEL_PROVIDER names a provider. AI is off by default."""
+        return self.sane_model_provider is not None
+
+    @property
+    def model_provider(self) -> Literal["anthropic", "openai", "local"]:
+        """Unified model-provider accessor — reads SANE_MODEL_PROVIDER, with
+        ``ollama`` read as ``local``; ``anthropic`` when unset (AI is then off,
+        see :attr:`ai_enabled`). Code should ALWAYS read
         ``settings.model_provider`` instead of ``settings.sane_model_provider``
         directly.
         """
+        if self.sane_model_provider == "ollama":
+            return "local"
         if self.sane_model_provider is not None:
             return self.sane_model_provider
         return "anthropic"
 
     @property
     def model_name(self) -> str:
-        """Unified model-name accessor — same fallback chain as ``model_provider``."""
-        if self.sane_model_name is not None:
-            return self.sane_model_name
-        return "anthropic:claude-sonnet-4-20250514"
+        """Unified model-name accessor: SANE_MODEL_NAME, or empty for the
+        provider's default model."""
+        return (self.sane_model_name or "").strip()
+
+    @property
+    def local_model_url(self) -> str:
+        """The local server's OpenAI-compatible base URL (``.../v1``)."""
+        if self.sane_model_provider == "ollama":
+            return self.ollama_base_url.rstrip("/") + "/v1"
+        return self.sane_local_model_url.rstrip("/")
 
     @field_validator("sane_pyproject_path", mode="before")
     @classmethod

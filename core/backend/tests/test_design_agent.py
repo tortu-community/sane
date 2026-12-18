@@ -6,6 +6,7 @@ import pytest
 from httpx import AsyncClient
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.models.test import TestModel
 
 from sane_core.config import get_settings
@@ -218,3 +219,42 @@ async def test_chat_returns_502_on_agent_exception(
 
 _ = TextPart
 _ = TestModel
+
+
+# ---------------------------------------------------------------------------
+# Local model server (opt-in AI, third choice beside Anthropic and OpenAI)
+# ---------------------------------------------------------------------------
+
+
+def test_local_provider_uses_the_local_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SANE_MODEL_PROVIDER", "local")
+    monkeypatch.setenv("SANE_LOCAL_MODEL_URL", "http://localhost:1234/v1")
+    monkeypatch.setenv("SANE_MODEL_NAME", "qwen3-8b")
+    get_settings.cache_clear()
+    try:
+        model = agent_module.get_model()
+        assert isinstance(model, OpenAIChatModel)
+        assert model.model_name == "qwen3-8b"
+        assert str(model.client.base_url).rstrip("/") == "http://localhost:1234/v1"
+    finally:
+        get_settings.cache_clear()
+
+
+def test_local_provider_defaults_to_a_small_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SANE_MODEL_PROVIDER", "local")
+    monkeypatch.delenv("SANE_MODEL_NAME", raising=False)
+    get_settings.cache_clear()
+    try:
+        assert agent_module.get_model().model_name == _DEFAULT_MODELS["local"]
+    finally:
+        get_settings.cache_clear()
+
+
+def test_cloud_providers_stay_named_models(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SANE_MODEL_PROVIDER", "openai")
+    monkeypatch.delenv("SANE_MODEL_NAME", raising=False)
+    get_settings.cache_clear()
+    try:
+        assert agent_module.get_model() == _DEFAULT_MODELS["openai"]
+    finally:
+        get_settings.cache_clear()

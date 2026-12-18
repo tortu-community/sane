@@ -31,7 +31,7 @@ A unified operations workspace — a personal app OS. One login, everything in r
 | Connections Hub | Fernet-encrypted credential storage, delegated tokens |
 | Plugin System | Tier 4 extension architecture — plugin host: entry-point discovery, pin gate, sockets, crash isolation (see below) |
 | Theme Engine | DB-backed themes, LCH tokens, live switching |
-| Design Agent | PydanticAI-backed theme + component generator |
+| Design Agent | PydanticAI-backed theme + component generator; opt-in (the `ai` extra and `SANE_MODEL_PROVIDER`) |
 
 ---
 
@@ -57,7 +57,7 @@ Plugins are discovered, gated, loaded, and isolated by the host in `backend/sane
 - **Frontend:** Next.js 16 (App Router), React 19, TypeScript strict, Tailwind 4, shadcn/ui, pnpm
 - **Storage:** PostgreSQL (dev, tests and prod), Fernet-encrypted secrets
 - **Deploy:** Docker + docker-compose, nginx, self-hosted
-- **AI:** PydanticAI (anthropic / openai / ollama via `SANE_MODEL_PROVIDER` env)
+- **AI (opt-in, model-agnostic):** none in a default install. With the `ai` extra, PydanticAI on Anthropic, OpenAI or a local OpenAI-compatible server (`SANE_MODEL_PROVIDER` = `anthropic` / `openai` / `local`)
 
 ---
 

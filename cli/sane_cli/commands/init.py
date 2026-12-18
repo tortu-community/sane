@@ -26,6 +26,7 @@ from sane_cli import manifest as manifest_mod
 from sane_cli.console import print_sane_cli_error, stdout
 from sane_cli.errors import SaneCliError, ScaffoldError
 from sane_cli.pin import sane_cli_source
+from sane_cli.scaffold import ai as ai_mod
 from sane_cli.scaffold import cli_install, devserver, installer, render, smoke
 from sane_cli.scaffold import context as context_mod
 from sane_cli.scaffold import secrets as secrets_mod
@@ -131,6 +132,23 @@ def _collect_inputs(app_name: str, prefix: str | None, hostname: str | None) -> 
     return prefix, hostname
 
 
+def _collect_ai(ai: str | None, ai_url: str | None, ai_model: str | None) -> ai_mod.AiChoice:
+    """AI is opt-in: --ai, else a prompt on a terminal, else none.
+
+    A scripted run without --ai gets no AI, the same as pressing Enter.
+    """
+    if ai is not None:
+        try:
+            return ai_mod.from_flags(ai, ai_url, ai_model)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc), param_hint="--ai") from exc
+    if ai_url or ai_model:
+        raise typer.BadParameter("--ai-url and --ai-model go with --ai local", param_hint="--ai")
+    if _stdin_is_tty():
+        return ai_mod.prompt_choice()
+    return ai_mod.AiChoice()
+
+
 def _collect_secrets(provider: str | None, op_vault: str | None) -> str:
     """Where secrets live: --secrets, else a prompt on a TTY, else stop.
 
@@ -215,6 +233,22 @@ def init_command(
     op_vault: str | None = typer.Option(
         None, "--op-vault", help="1Password vault ID, with --secrets 1password."
     ),
+    ai: str | None = typer.Option(
+        None,
+        "--ai",
+        help="AI features: none (the default), local (a model server you run, e.g. "
+        "Ollama or LM Studio), anthropic or openai (API keys, billed per token). "
+        "Skips the prompt.",
+    ),
+    ai_url: str | None = typer.Option(
+        None,
+        "--ai-url",
+        help="With --ai local: the server's OpenAI-compatible address "
+        f"(default {ai_mod.DEFAULT_LOCAL_URL}).",
+    ),
+    ai_model: str | None = typer.Option(
+        None, "--ai-model", help="With --ai: the model's name (local default llama3.2)."
+    ),
     install_cli: bool | None = typer.Option(
         None,
         "--install-cli/--no-install-cli",
@@ -242,10 +276,15 @@ def init_command(
 
         prefix_value, hostname_value = _collect_inputs(app_name, prefix, hostname)
         secrets_provider = _collect_secrets(secrets, op_vault)
+        ai_choice = _collect_ai(ai, ai_url, ai_model)
 
         _step(1, PHASES[0])
         ctx = context_mod.build_context(
-            app_name, prefix_value, hostname_value, now=datetime.now().astimezone()
+            app_name,
+            prefix_value,
+            hostname_value,
+            now=datetime.now().astimezone(),
+            ai=ai_choice.context(),
         )
 
         _step(2, PHASES[1])
@@ -257,7 +296,7 @@ def init_command(
         _step(3, PHASES[2])
         transaction.run_stage_a(lambda staging: _render_stage(staging, ctx))
 
-        notices: list[str] = []
+        notices: list[str] = [ai_mod.notice(ai_choice)]
         # The backend validates SECRET_KEY at import time, and .env is written
         # only after Stage B: generate the signing keys now, hand them to the
         # smoke's backend, then write the same values into .env.

@@ -73,7 +73,7 @@ PATH (`mkcert` optional — enables dev HTTPS, HTTP fallback otherwise).
 Shown as `sane`; in an app, `bin/sane` takes the same commands.
 
 ```bash
-sane init myapp                 # two prompts → booting, doctor-clean app
+sane init myapp                 # four prompts → booting, doctor-clean app
 sane init myapp --prefix my --hostname my.example.com --secrets 1password --op-vault <id>   # non-interactive/CI
 sane upgrade --check            # flag phase: CHANGELOG delta, mutates nothing
 sane upgrade                    # verify phase: scratch-venv suites + report
@@ -81,9 +81,9 @@ sane doctor                     # five-check health table, CI-gateable
 sane set-hostname new.example.com   # guarded production-hostname rename
 ```
 
-**`init <app>`** — asks three questions (app prefix, production hostname, and
+**`init <app>`** — asks four questions (app prefix, production hostname,
 where secrets live: a git-ignored `.env` file or 1Password through a service
-account), then scaffolds the canonical tree: FastAPI backend bootstrapped
+account, and whether to add AI), then scaffolds the canonical tree: FastAPI backend bootstrapped
 via `create_sane_app`, Next.js frontend, deploy/scripts/docs, `.env.example`
 at the root with `scripts/with-secrets.sh`, spec-kit
 baseline with the Portfolio Constitution, charter directory, Apache-2.0
@@ -93,6 +93,17 @@ boots before declaring success. All-or-nothing: any failure (Ctrl-C included)
 leaves the target directory empty. Once the tree stands, it writes `.env`
 for the secrets choice and walks through each secret (values are never shown;
 signing keys can be generated), or lists the 1Password items to create.
+
+AI is opt-in: Enter (or no `--ai` in a script) means none, and the app has no
+AI code. The choices are a model server you run yourself (`--ai local`, with
+`--ai-url` and `--ai-model`: Ollama, LM Studio, llama.cpp, Jan or LocalAI;
+free, and prompts stay with you; guide at https://sane.build/local-ai), or an
+Anthropic or OpenAI API key (`--ai anthropic`, `--ai openai`, billed per
+token). Either way the app depends on `sane-core[ai]`, `.env.example` gains
+`SANE_MODEL_PROVIDER`, and an API key is asked for with the other secrets and
+kept where they are. There is no sign-in with a Claude or ChatGPT plan:
+Anthropic's terms don't allow it in other apps, and OpenAI offers "Sign in
+with ChatGPT" only to apps it has taken on as partners.
 
 **`upgrade`** — the mechanized half of the `flag → verify → fix → adopt`
 procedure (ADR_S0001). `--check` prints the CHANGELOG delta between your pin

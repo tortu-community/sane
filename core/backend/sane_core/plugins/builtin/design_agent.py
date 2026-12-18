@@ -17,6 +17,9 @@ from typing import Any, ClassVar
 
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent
+from pydantic_ai.models import Model
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai import OpenAIProvider
 
 from sane_core.config import get_settings
 from sane_core.connections.models import ConnectionType
@@ -67,7 +70,9 @@ class ThemeTokensProposal(BaseModel):
 _DEFAULT_MODELS: dict[str, str] = {
     "anthropic": "anthropic:claude-sonnet-4-20250514",
     "openai": "openai:gpt-4o",
-    "ollama": "openai:llama3.2",  # Ollama runs via OpenAI-compatible endpoint
+    # A local server's own model name; served through its OpenAI-compatible
+    # API at SANE_LOCAL_MODEL_URL (see :func:`get_model`).
+    "local": "llama3.2",
 }
 
 
@@ -116,10 +121,31 @@ description summarizing the aesthetic.
 """
 
 
+def get_model() -> str | Model:
+    """The model the agent runs on.
+
+    Anthropic and OpenAI go by PydanticAI's ``provider:model`` name (their
+    clients read ANTHROPIC_API_KEY / OPENAI_API_KEY). A local server is any
+    OpenAI-compatible endpoint the operator runs (Ollama, LM Studio,
+    llama.cpp, Jan, LocalAI), reached at SANE_LOCAL_MODEL_URL, so requests
+    stay on that machine or network.
+    """
+    settings = get_settings()
+    name = get_model_name()
+    if settings.model_provider != "local":
+        return name
+    # Most local servers ignore the key; the client still needs a value.
+    provider = OpenAIProvider(
+        base_url=settings.local_model_url,
+        api_key=settings.sane_local_model_key or "local",
+    )
+    return OpenAIChatModel(name.removeprefix("openai:"), provider=provider)
+
+
 def build_agent(*, model_name: str | None = None) -> Agent[Any, ThemeTokensProposal]:
     """Construct the Design Agent with structured output."""
     return Agent[Any, ThemeTokensProposal](
-        model=model_name or get_model_name(),
+        model=model_name or get_model(),
         output_type=ThemeTokensProposal,
         system_prompt=SYSTEM_PROMPT,
     )
@@ -145,8 +171,8 @@ class DesignAgentPlugin(BasePlugin):
     name: ClassVar[str] = "Design Agent"
     version: ClassVar[str] = "0.1.0"
     description: ClassVar[str] = (
-        "Conversational theme generator backed by PydanticAI. "
-        "Requires an LLM connection (anthropic / openai / ollama)."
+        "Conversational theme generator backed by PydanticAI. Opt-in: needs "
+        "the `ai` extra and SANE_MODEL_PROVIDER (anthropic / openai / local)."
     )
     required_connections: ClassVar[list[ConnectionType]] = [
         ConnectionType.LLM_ANTHROPIC,

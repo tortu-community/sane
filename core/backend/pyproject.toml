@@ -37,9 +37,6 @@ dependencies = [
     # Two-step sign-in: TOTP codes from an authenticator app (pyotp, MIT).
     "pyotp>=2.12.4",
 
-    # AI
-    "pydantic-ai-slim[anthropic,openai]>=0.0.14",  # Design Agent (Phase 4 Commit 3)
-
     # Utilities
     "python-multipart>=0.0.17",     # form parsing for FastAPI file uploads (Phase 3+)
 
@@ -98,13 +95,24 @@ dependencies = [
 heic = [
     "pillow-heif>=1.9.0",
 ]
+# AI is opt-in: a default install ships no model client and no AI feature.
+# An app that wants the Design Agent depends on `sane-core[ai]` and sets
+# SANE_MODEL_PROVIDER (anthropic, openai or local); without both, the
+# design-agent plugin is skipped at boot (plugins/loader.py, "ai_off").
+# The openai client also serves local, OpenAI-compatible model servers
+# (Ollama, LM Studio, llama.cpp, Jan, LocalAI).
+ai = [
+    "pydantic-ai-slim[anthropic,openai]>=0.0.14",
+]
 
 # Built-ins ride the same discovery path external plugins will use
 # (ADR_S0013 §2). Built-ins are implicitly pin-allowed by distribution
-# identity (ep.dist.name == "sane-core"). The built-ins are design-agent and
-# oauth-connect — the blog target fulfillers ship from sane-plugins as
+# identity (ep.dist.name == "sane-core"). The built-ins are design-agent (AI,
+# opt-in) and oauth-connect — the blog target fulfillers ship from sane-plugins as
 # sane-plugin-publish / sane-plugin-aggregate (spec 003, Extraction Wave 1).
 [project.entry-points."sane.plugins"]
+# Opt-in: skipped unless the `ai` extra is installed and SANE_MODEL_PROVIDER
+# is set (plugins/loader.py, AI_PLUGINS).
 design-agent = "sane_core.plugins.builtin.design_agent:DesignAgentPlugin"
 # Sign-in (Google, Microsoft, magic link). A built-in so it is on by default:
 # every app needs sign-in, and built-ins load without a pin.
@@ -124,6 +132,8 @@ dev = [
     "pip-licenses>=6.0.0",
     # The tests decode HEIC too; dev tools are never shipped (see `heic`).
     "pillow-heif>=1.9.0",
+    # The tests run the Design Agent too (see `ai`).
+    "pydantic-ai-slim[anthropic,openai]>=0.0.14",
 ]
 # Transition coverage: the extracted plugin packages, installed back into the
 # dev environment so the suite exercises the real packaged fulfillers.

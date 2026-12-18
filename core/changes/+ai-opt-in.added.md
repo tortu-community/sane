@@ -1,0 +1,1 @@
+**Local model servers** for the Design Agent: `SANE_MODEL_PROVIDER=local` sends its requests to any OpenAI-compatible server you run yourself (Ollama, LM Studio, llama.cpp, Jan, LocalAI) at `SANE_LOCAL_MODEL_URL`, with `SANE_LOCAL_MODEL_KEY` only if that server asks for one. `ollama` still works and means `local` at `OLLAMA_BASE_URL`.
