@@ -89,6 +89,23 @@ async def test_issue_and_validate_token_round_trip(_keys_dir: Path, db_session) 
     assert "iat" in claims
 
 
+async def test_token_carries_the_username_once_it_is_chosen(_keys_dir: Path, db_session) -> None:
+    user = await _make_user(db_session)
+    assert user.username_provisional is True
+    claims = sso.validate_token(
+        sso.issue_token(user, issuer="https://sane.test"), issuer="https://sane.test"
+    )
+    assert "preferred_username" not in claims  # a provisional name names no one
+
+    user.username = "doug"
+    user.username_provisional = False
+    claims = sso.validate_token(
+        sso.issue_token(user, issuer="https://sane.test"), issuer="https://sane.test"
+    )
+    assert claims["preferred_username"] == "doug"
+    assert claims["email"] == user.email
+
+
 async def test_token_with_audience_requires_matching_aud(_keys_dir: Path, db_session) -> None:
     user = await _make_user(db_session)
     token = sso.issue_token(user, issuer="https://sane.test", audience="open-parcels")

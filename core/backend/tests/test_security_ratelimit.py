@@ -46,9 +46,13 @@ async def test_register_is_rate_limited(
 ) -> None:
     monkeypatch.setenv("RATE_LIMIT_REGISTER", "1/minute")
     get_settings.cache_clear()
-    ok = await client.post(REGISTER, json={"email": "a@example.com", "password": "pw-123456789"})
+    ok = await client.post(
+        REGISTER, json={"email": "a@example.com", "username": "a-user", "password": "pw-123456789"}
+    )
     assert ok.status_code == 201
-    over = await client.post(REGISTER, json={"email": "b@example.com", "password": "pw-123456789"})
+    over = await client.post(
+        REGISTER, json={"email": "b@example.com", "username": "b-user", "password": "pw-123456789"}
+    )
     _assert_rate_limited(over)
 
 
@@ -82,7 +86,9 @@ async def test_scopes_count_separately(
     monkeypatch.setenv("RATE_LIMIT_LOGIN", "1/minute")
     get_settings.cache_clear()
     assert (await client.post(LOGIN, json=BAD_LOGIN)).status_code == 401
-    ok = await client.post(REGISTER, json={"email": "c@example.com", "password": "pw-123456789"})
+    ok = await client.post(
+        REGISTER, json={"email": "c@example.com", "username": "c-user", "password": "pw-123456789"}
+    )
     assert ok.status_code == 201
 
 

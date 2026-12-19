@@ -63,6 +63,7 @@ from sane_core.auth.service import (
     refresh_session_provider_groups,
 )
 from sane_core.auth.signup import SignupNotAllowedError
+from sane_core.auth.usernames import apply_provider_username
 from sane_core.config import Settings, get_settings
 from sane_core.deps import DbSession
 from sane_core.plugins.builtin.oauth_connect import flows
@@ -512,7 +513,11 @@ async def _sign_in(
     ``xms_edov``. The sign-up gate admits only a proved email through its
     allowlist or an invite.
 
-    Authentik sends the person's groups; the session keeps them with the time.
+    Authentik sends the person's username (``preferred_username``), kept on
+    the user unless another account has it (the account then keeps its
+    current or provisional name, see
+    :func:`sane_core.auth.usernames.apply_provider_username`), and their
+    groups; the session keeps the groups with the time.
     When the browser is already signed in here as the same user, that session
     takes the fresh groups and a new token instead of a second session opening,
     so signing in at Authentik again is how an app refreshes stale groups.
@@ -530,6 +535,9 @@ async def _sign_in(
         subject=subject,
         tenant_id=tid,
         email_verified=email_proved,
+    )
+    await apply_provider_username(
+        db, user, provider=provider, claim=claims.get("preferred_username")
     )
     groups: list[object] | None = None
     if provider in PROVIDERS_WITH_GROUPS:

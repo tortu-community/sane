@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import enum
 import json
+import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -220,6 +221,7 @@ async def test_export_covers_every_source_without_secrets(db_session: AsyncSessi
     sources = data["sources"]
     account = sources["sane.account"]
     assert account["rows"][0]["email"] == "pat@example.com"
+    assert "username" in account["rows"][0]
     assert account["left_out"] == ["hashed_password"]
     assert sources["sane.sessions"]["rows"][0]["user_agent"] == "pytest"
     assert sources["sane.sessions"]["left_out"] == ["token_hash"]
@@ -276,6 +278,10 @@ async def test_delete_my_data_erases_every_source_and_the_account(
     # The account: soft-deleted, no sessions, profile and password cleared.
     assert user.is_deleted
     assert (user.display_name, user.preferred_language, user.hashed_password) == (None, None, None)
+    # The username gives way to a fresh provisional one; the old name is free again.
+    assert user.username != "pat-k"
+    assert re.fullmatch(r"user-[0-9a-f]{8}", user.username)
+    assert user.username_provisional is True
     assert user.email == "pat@example.com"  # stays taken
     assert await _count(db_session, Session, Session.user_id == user.id) == 0
     assert await _count(db_session, Connection, Connection.owner_id == user.id) == 0
@@ -311,6 +317,8 @@ async def test_delete_my_data_erases_every_source_and_the_account(
 
 async def update_names(db: AsyncSession, user: User) -> None:
     user.display_name = "Pat"
+    user.username = "pat-k"
+    user.username_provisional = False
     user.preferred_language = "fr"
     await db.flush()
 

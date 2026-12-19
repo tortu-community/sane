@@ -34,7 +34,11 @@ def _patch_fetch(
 async def _register(client: AsyncClient) -> None:
     response = await client.post(
         "/api/v1/auth/register",
-        json={"email": "op@example.com", "password": "correct-horse-battery-staple"},
+        json={
+            "email": "op@example.com",
+            "username": "op-user",
+            "password": "correct-horse-battery-staple",
+        },
     )
     assert response.status_code == 201
 
@@ -131,7 +135,11 @@ async def test_list_returns_only_owners_apps(
     client.cookies.clear()
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "u2@example.com", "password": "correct-horse-battery-staple"},
+        json={
+            "email": "u2@example.com",
+            "username": "u2-user",
+            "password": "correct-horse-battery-staple",
+        },
     )
     response = await client.get("/api/v1/registry")
     assert response.status_code == 200
@@ -162,7 +170,11 @@ async def test_get_others_app_returns_404(
     _patch_fetch(monkeypatch)
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "owner@example.com", "password": "correct-horse-battery-staple"},
+        json={
+            "email": "owner@example.com",
+            "username": "owner",
+            "password": "correct-horse-battery-staple",
+        },
     )
     create = await client.post(
         "/api/v1/registry/register", json={"base_url": "https://openparcels.example.com"}
@@ -173,7 +185,11 @@ async def test_get_others_app_returns_404(
     client.cookies.clear()
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "other@example.com", "password": "correct-horse-battery-staple"},
+        json={
+            "email": "other@example.com",
+            "username": "other",
+            "password": "correct-horse-battery-staple",
+        },
     )
     response = await client.get(f"/api/v1/registry/{app_id}")
     assert response.status_code == 404

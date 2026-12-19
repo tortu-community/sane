@@ -18,6 +18,7 @@ Microsoft-specific surface from research.md R3:
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import AsyncGenerator
 from typing import Any
@@ -123,6 +124,7 @@ def _mint_id_token(
     email: str | None = "user@example.com",
     tid: str | None = MICROSOFT_CONSUMER_TID,
     exp_offset: int = 3600,
+    preferred_username: str | None = None,
 ) -> str:
     """Return an RS256 ID token; ``email``/``tid`` None means claim absent."""
     now = int(time.time())
@@ -140,6 +142,8 @@ def _mint_id_token(
         claims["email"] = email
     if tid is not None:
         claims["tid"] = tid
+    if preferred_username is not None:
+        claims["preferred_username"] = preferred_username
     return joserfc_jwt.encode(header, claims, _TEST_KEY)
 
 
@@ -314,6 +318,33 @@ async def test_callback_personal_happy_path_creates_user_and_identity(
         assert idents[0].subject == "ms-sub-1"
         # Microsoft identities persist the tid claim for forensics (R3).
         assert idents[0].tenant_id == MICROSOFT_CONSUMER_TID
+
+
+async def test_callback_does_not_keep_microsofts_preferred_username(
+    monkeypatch: pytest.MonkeyPatch,
+    db_engine: Any,
+    after_each_reset_engine: None,
+) -> None:
+    """Microsoft's ``preferred_username`` is usually an email or UPN, not a username."""
+    client, sessionmaker = await _build_client(monkeypatch, db_engine, account_types="personal")
+    async with client:
+        state, sealed = await _authorize_and_collect(client)
+        _patch_provider(
+            monkeypatch,
+            id_token=_mint_id_token(email="new@outlook.com", preferred_username="new@outlook.com"),
+        )
+        client.cookies.set("oauth_state", sealed)
+        resp = await client.get(
+            f"/api/v1/auth/oauth/microsoft/callback?code=abc&state={state}",
+            follow_redirects=False,
+        )
+    assert resp.status_code == 302, resp.text
+    async with sessionmaker() as session:
+        [user] = (await session.execute(select(User))).scalars().all()
+        # A provisional name, never the email Microsoft sent; the person chooses one.
+        assert re.fullmatch(r"user-[0-9a-f]{8}", user.username)
+        assert user.username_provisional is True
+        assert user.username_editable is True
 
 
 async def test_callback_both_accepts_work_school_account(

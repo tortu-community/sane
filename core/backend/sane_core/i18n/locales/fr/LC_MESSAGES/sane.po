@@ -269,3 +269,12 @@ msgstr "Votre mot de passe actuel n'est pas correct."
 
 msgid "sane.error.no_password"
 msgstr "Votre compte se connecte sans mot de passe, il n'y en a donc aucun à changer."
+
+msgid "sane.error.invalid_username"
+msgstr "Un nom d'utilisateur compte de {min} à {max} lettres, chiffres, points, tirets bas ou tirets, et ne peut pas ressembler à user- suivi de 8 lettres et chiffres."
+
+msgid "sane.error.username_taken"
+msgstr "Ce nom d'utilisateur est déjà pris. Choisissez-en un autre."
+
+msgid "sane.error.username_not_editable"
+msgstr "Vous ne pouvez pas changer votre nom d'utilisateur ici."

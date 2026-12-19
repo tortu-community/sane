@@ -45,6 +45,9 @@ export function groupLabel(group: GroupSummary): string {
 export interface Member {
   user_id: string;
   email: string;
+  /** How to show them: display name, else username. */
+  name: string;
+  username: string;
   role: string;
   status: string;
   joined_at: string;
@@ -67,6 +70,9 @@ export interface InviteCreated extends Invite {
 export interface JoinRequest {
   user_id: string;
   email: string;
+  /** How to show them: display name, else username. */
+  name: string;
+  username: string;
   requested_at: string;
 }
 

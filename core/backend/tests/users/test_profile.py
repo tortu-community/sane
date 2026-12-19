@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sane_core.auth.service import create_user
 from sane_core.users import UNSET, UnsupportedLanguageError, update_profile
+from tests.usernames import username_for
 
 EMAIL = "pat@example.com"
 PASSWORD = "correct-horse-battery-staple"
@@ -47,7 +48,8 @@ async def test_update_profile_refuses_bad_values_before_changing_anything(
 
 async def _register(client: AsyncClient) -> None:
     response = await client.post(
-        "/api/v1/auth/register", json={"email": EMAIL, "password": PASSWORD}
+        "/api/v1/auth/register",
+        json={"email": EMAIL, "username": username_for(EMAIL), "password": PASSWORD},
     )
     assert response.status_code == 201
     assert response.json()["display_name"] is None

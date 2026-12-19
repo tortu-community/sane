@@ -30,6 +30,7 @@ from sane_core.users.picture import (
     remove_picture,
     set_picture,
 )
+from tests.usernames import username_for
 
 PASSWORD = "correct-horse-battery-staple"
 ME = "/api/v1/auth/me"
@@ -297,7 +298,8 @@ def test_a_format_outside_the_list_is_refused() -> None:
 
 async def _register(client: AsyncClient, email: str = "pat@example.com") -> None:
     response = await client.post(
-        "/api/v1/auth/register", json={"email": email, "password": PASSWORD}
+        "/api/v1/auth/register",
+        json={"email": email, "username": username_for(email), "password": PASSWORD},
     )
     assert response.status_code == 201, response.text
 

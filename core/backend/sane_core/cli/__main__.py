@@ -15,6 +15,7 @@ from sane_core.cli.connections import add_connections_subparser
 from sane_core.cli.db import add_db_subparser
 from sane_core.cli.demo import add_demo_subparser
 from sane_core.cli.jobs import add_jobs_subparser
+from sane_core.cli.users import add_users_subparser
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     add_db_subparser(subparsers)
     add_demo_subparser(subparsers)
     add_jobs_subparser(subparsers)
+    add_users_subparser(subparsers)
 
     args = parser.parse_args(argv)
     handler = args.func

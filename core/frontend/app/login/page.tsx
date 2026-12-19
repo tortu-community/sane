@@ -23,8 +23,10 @@ import { ApiError } from "@/lib/api/client";
 import {
   demoSignIn,
   getProviders,
+  isValidUsername,
   me,
   requestMagicLink,
+  USERNAME_MAX_LENGTH,
   type ProvidersResponse,
 } from "@/lib/api/auth";
 import { syncLocaleCookie } from "@/lib/i18n/locale-cookie";
@@ -39,6 +41,11 @@ const PASSWORD_MIN = 8;
 function credentialsSchema(t: T, mode: Mode) {
   return z.object({
     email: z.string().email(t("validation.email")),
+    // Only a sign-up asks for a username; sign-in leaves the field out.
+    username:
+      mode === "register"
+        ? z.string().trim().refine(isValidUsername, t("validation.username"))
+        : z.string(),
     password:
       mode === "login"
         ? z.string().min(1, t("validation.passwordRequired"))
@@ -74,11 +81,14 @@ function oauthLabel(t: T, provider: string): string {
 }
 
 /** Wrong password (401) and taken email (409) get the screen's own words;
- * anything else shows the server's message, which is already translated. */
+ * anything else (a taken username included) shows the server's message,
+ * which is already translated. */
 function submitErrorMessage(t: T, mode: Mode, err: unknown): string {
   if (!(err instanceof ApiError)) return t("common.somethingWrong");
   if (mode === "login" && err.status === 401) return t("login.errors.invalidCredentials");
-  if (mode === "register" && err.status === 409) return t("login.errors.emailTaken");
+  if (mode === "register" && err.status === 409 && err.code !== "username_taken") {
+    return t("login.errors.emailTaken");
+  }
   return err.detail;
 }
 
@@ -135,7 +145,7 @@ function LoginPageInner() {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: "", username: "", password: "" },
   });
 
   // Middleware can't tell a valid session cookie from a stale one, so it
@@ -181,7 +191,7 @@ function LoginPageInner() {
       if (mode === "login") {
         // A user with two-step on gets a challenge instead of a session:
         // the code comes next, on its own screen.
-        const result = await login(values);
+        const result = await login({ email: values.email, password: values.password });
         if (isTwoStepChallenge(result)) {
           router.push(TWO_STEP_PATH);
           return;
@@ -299,6 +309,29 @@ function LoginPageInner() {
                   <p className="text-sm text-destructive">{errors.email.message}</p>
                 ) : null}
               </div>
+
+              {mode === "register" ? (
+                <div className="space-y-2">
+                  <Label htmlFor="username">{t("common.username")}</Label>
+                  <Input
+                    id="username"
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    maxLength={USERNAME_MAX_LENGTH}
+                    aria-invalid={errors.username ? "true" : "false"}
+                    aria-describedby="username-help"
+                    {...registerField("username")}
+                  />
+                  <p id="username-help" className="text-xs text-muted-foreground">
+                    {t("login.usernameHelp")}
+                  </p>
+                  {errors.username ? (
+                    <p className="text-sm text-destructive">{errors.username.message}</p>
+                  ) : null}
+                </div>
+              ) : null}
 
               <div className="space-y-2">
                 <Label htmlFor="password">{t("common.password")}</Label>

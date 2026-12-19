@@ -44,9 +44,14 @@ export default function AdminAuditPage() {
   );
 }
 
-/** Who did it: `system` (the label for Sane itself), the email, or kind and id. */
+/**
+ * Who did it: `system` (the label for Sane itself); a user by their name
+ * (display name, else username, as the API labels them); or kind
+ * and id.
+ */
 function actorText(e: AuditEvent, system: string): string {
   if (e.actor_kind === "system") return system;
+  if (e.actor_name) return e.actor_name;
   if (e.actor_email) return e.actor_email;
   return `${e.actor_kind}: ${e.actor_id ?? ""}`;
 }
@@ -119,7 +124,16 @@ function AuditLog({ access }: { access: AdminAccess }) {
         helper.display({
           id: "actor",
           header: t("actor"),
-          cell: ({ row }) => actorText(row.original, t("system")),
+          cell: ({ row }) => {
+            const e = row.original;
+            const text = actorText(e, t("system"));
+            // The email stays one hover away for admins, as the account's key.
+            return e.actor_email && e.actor_email !== text ? (
+              <span title={e.actor_email}>{text}</span>
+            ) : (
+              text
+            );
+          },
         }),
         helper.display({
           id: "target",

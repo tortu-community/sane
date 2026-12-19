@@ -160,9 +160,10 @@ async def test_the_api_validates_bodies_itself(
 ) -> None:
     """Bad bodies are refused by the API itself, with no screen in front of it."""
     for body in (
-        {"email": "not-an-email", "password": "long enough password"},
-        {"email": "a@example.com"},
-        {"email": "a@example.com", "password": "x" * 257},
+        {"email": "not-an-email", "username": "asvs-a", "password": "long enough password"},
+        {"email": "a@example.com", "username": "asvs-a"},
+        {"email": "a@example.com", "password": "long enough password"},
+        {"email": "a@example.com", "username": "asvs-a", "password": "x" * 257},
     ):
         resp = await asvs_client.post(REGISTER, json=body)
         assert resp.status_code == 422, body
@@ -185,7 +186,8 @@ async def test_the_api_validates_bodies_itself(
 async def test_passwords_need_8_characters(asvs_client: AsyncClient, asvs_sign_up) -> None:
     """Seven characters are refused; eight are enough."""
     resp = await asvs_client.post(
-        REGISTER, json={"email": "short@example.com", "password": "Ab3$xY7"}
+        REGISTER,
+        json={"email": "short@example.com", "username": "asvs-short", "password": "Ab3$xY7"},
     )
     assert resp.status_code == 422
     await asvs_sign_up(secrets.token_hex(4))  # exactly 8 characters
@@ -207,8 +209,11 @@ async def test_passwords_of_any_composition_are_accepted(asvs_sign_up) -> None:
 async def test_common_passwords_are_refused(asvs_client: AsyncClient) -> None:
     """Sign-up refuses passwords on the common list, whatever their case."""
     for password in ("password1", "Qwerty123", "ILOVEYOU1"):
-        email = f"asvs-{secrets.token_hex(6)}@example.com"
-        resp = await asvs_client.post(REGISTER, json={"email": email, "password": password})
+        local = f"asvs-{secrets.token_hex(6)}"
+        resp = await asvs_client.post(
+            REGISTER,
+            json={"email": f"{local}@example.com", "username": local, "password": password},
+        )
         if resp.status_code in (403, 404):
             pytest.skip("password sign-up is off or closed")
         assert resp.status_code == 422, (password, resp.text)
@@ -447,9 +452,12 @@ async def test_user_responses_carry_no_secrets(
     asvs_client: AsyncClient, asvs_session_cookie: str
 ) -> None:
     """Sign-up, sign-in and /me answer the user without hashes, tokens or secrets."""
-    email = f"asvs-{secrets.token_hex(6)}@example.com"
+    local = f"asvs-{secrets.token_hex(6)}"
+    email = f"{local}@example.com"
     password = secrets.token_urlsafe(18)
-    signed_up = await asvs_client.post(REGISTER, json={"email": email, "password": password})
+    signed_up = await asvs_client.post(
+        REGISTER, json={"email": email, "username": local, "password": password}
+    )
     if signed_up.status_code in (403, 404):
         pytest.skip("password sign-up is off or closed")
     signed_in = await _login(asvs_client, email, password)

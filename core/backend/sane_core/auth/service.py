@@ -33,6 +33,8 @@ from sane_core.audit.service import record_audit
 from sane_core.auth.models import ExternalIdentity, Session, TotpAuthenticator, User
 from sane_core.auth.passwords import check_new_password
 from sane_core.auth.signup import check_signup_allowed
+from sane_core.auth.username_rules import UsernameTakenError, check_chosen_username
+from sane_core.auth.usernames import new_provisional_username, username_taken
 from sane_core.config import get_settings
 from sane_core.errors import SaneError
 
@@ -221,6 +223,7 @@ async def create_user(
     email: str,
     password: str | None = None,
     email_verified: bool = False,
+    username: str | None = None,
 ) -> User:
     """Create and persist a new user.
 
@@ -229,16 +232,37 @@ async def create_user(
     based registration still passes a value here and gets Argon2id-hashed
     before persisting.
 
+    Every account has a username. Pass ``username`` when the person typed
+    one: it follows :func:`~sane_core.auth.username_rules.check_chosen_username`
+    (:class:`~sane_core.auth.username_rules.InvalidUsernameError`) and must be
+    free (:class:`~sane_core.auth.username_rules.UsernameTakenError`). Without
+    one the account gets a provisional name (``user-`` and 8 random hex
+    digits, nothing from the email) and ``username_provisional``, so the
+    person is asked to choose; an Authentik sign-in replaces it with the
+    name Authentik sends.
+
     Caller is responsible for checking that no user with this email exists —
     this function will raise an IntegrityError if the email is already taken.
 
     Pass ``email_verified=True`` only when an identity provider or a magic
     link has proved the caller owns ``email``.
     """
+    if username is None:
+        name = await new_provisional_username(db)
+        provisional = True
+    else:
+        name = check_chosen_username(username)
+        if await username_taken(db, name):
+            raise UsernameTakenError
+        provisional = False
     user = User(
         email=_normalize_email(email),
         hashed_password=hash_password(password) if password is not None else None,
         email_verified_at=datetime.now(UTC) if email_verified else None,
+        username=name,
+        username_provisional=provisional,
+        # Known empty, so reading it (username_editable) never needs a load.
+        identities=[],
     )
     db.add(user)
     await db.flush()
@@ -340,7 +364,7 @@ async def get_or_create_user_by_verified_email(
         if provider is not None and subject is not None:
             await _create_identity(
                 db,
-                user_id=user.id,
+                user=user,
                 provider=provider,
                 subject=subject,
                 email_at_link=normalized_email,
@@ -354,7 +378,7 @@ async def get_or_create_user_by_verified_email(
     if provider is not None and subject is not None:
         await _create_identity(
             db,
-            user_id=user.id,
+            user=user,
             provider=provider,
             subject=subject,
             email_at_link=normalized_email,
@@ -380,15 +404,19 @@ async def _claim_unverified_account(db: AsyncSession, user: User) -> None:
 async def _create_identity(
     db: AsyncSession,
     *,
-    user_id: str,
+    user: User,
     provider: str,
     subject: str,
     email_at_link: str,
     tenant_id: str | None,
 ) -> ExternalIdentity:
-    """Insert and flush a new ExternalIdentity row."""
+    """Insert and flush a new ExternalIdentity row.
+
+    Linked through the relationship, so ``user.identities`` (and with it
+    ``user.username_owned_by_provider``) sees it at once.
+    """
     identity = ExternalIdentity(
-        user_id=user_id,
+        user=user,
         provider=provider,
         subject=subject,
         email_at_link=email_at_link,

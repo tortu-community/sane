@@ -97,7 +97,11 @@ async def test_password_disabled_hides_from_providers(
         EMAIL_FROM="dev@example.com",
     ) as client:
         resp = await client.get("/api/v1/auth/providers")
-        creds = {"email": "someone@example.com", "password": "correct horse battery"}
+        creds = {
+            "email": "someone@example.com",
+            "username": "someone",
+            "password": "correct horse battery",
+        }
         reg = await client.post("/api/v1/auth/register", json=creds)
         login = await client.post("/api/v1/auth/login", json=creds)
     assert resp.status_code == 200

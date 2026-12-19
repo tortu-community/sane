@@ -247,7 +247,12 @@ async def _seed_users(db: AsyncSession, seed: int) -> list[User]:
     for email, person in zip(
         DEMO_USER_EMAILS, fake_people(seed, len(DEMO_USER_EMAILS)), strict=True
     ):
-        user = await create_user(db, email=email, email_verified=True)
+        # Demo addresses are made up, so their local part is a fine username;
+        # a chosen name keeps the one-click demo sign-in free of the
+        # "choose a username" step.
+        user = await create_user(
+            db, email=email, email_verified=True, username=email.partition("@")[0]
+        )
         await update_profile(db, user, display_name=person.display_name)
         db.add(DemoMark(kind=DemoMarkKind.USER, target_id=user.id))
         users.append(user)

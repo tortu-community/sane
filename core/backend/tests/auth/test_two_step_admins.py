@@ -22,6 +22,7 @@ from sane_core.auth.models import User
 from sane_core.config import Settings, get_settings
 from tests.auth.conftest import Clock
 from tests.auth.test_two_step import _enable
+from tests.usernames import username_for
 
 pytestmark = pytest.mark.usefixtures("two_step_key")
 
@@ -45,7 +46,8 @@ async def sign_up(app) -> AsyncGenerator[SignUp, None]:
         client = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
         clients.append(client)
         resp = await client.post(
-            "/api/v1/auth/register", json={"email": email, "password": PASSWORD}
+            "/api/v1/auth/register",
+            json={"email": email, "username": username_for(email), "password": PASSWORD},
         )
         assert resp.status_code == 201, resp.text
         return client

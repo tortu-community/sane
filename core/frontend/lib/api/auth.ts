@@ -15,6 +15,21 @@ export interface UserPublic {
   created_at: string;
   is_sane_admin: boolean;
   display_name?: string | null;
+  /**
+   * Every account has one, unique ignoring case: Authentik's for an account
+   * that signs in there, else the one the person chose, else a provisional
+   * name Sane gave (`user-` and 8 hex digits).
+   */
+  username: string;
+  /** True while the username is a provisional one: the person should choose one. */
+  username_provisional?: boolean;
+  /**
+   * Whether the person may choose their username now (`updateProfile({ username })`):
+   * only while it's provisional, and never when Authentik owns it.
+   */
+  username_editable?: boolean;
+  /** Whether the sign-in provider (Authentik) owns the username: it changes only there. */
+  username_owned_by_provider?: boolean;
   /** BCP-47 tag the user chose (`es-MX`); null means "same as my browser". */
   preferred_language?: string | null;
   /** The user's picture (512 px square); null means "show initials". */
@@ -26,11 +41,14 @@ export interface UserPublic {
 /** PATCH /me body: send only what changes; `null` clears a field. */
 export interface ProfileUpdate {
   display_name?: string | null;
+  /** A chosen username, in place of a provisional one; can't be cleared. */
+  username?: string;
   preferred_language?: string | null;
 }
 
 export interface RegisterInput {
   email: string;
+  username: string;
   password: string;
 }
 
@@ -127,6 +145,22 @@ export const PASSWORD_MAX_LENGTH = 256;
  */
 export function changePassword(input: PasswordChangeInput): Promise<PasswordChanged> {
   return api<PasswordChanged>("/api/v1/auth/me/password", { method: "POST", body: input });
+}
+
+/** Shortest and longest username a person may type (`sane_core.auth.username_rules`). */
+export const USERNAME_MIN_LENGTH = 3;
+export const USERNAME_MAX_LENGTH = 150;
+
+/**
+ * A username a person may type: letters, digits, `.`, `_` and `-`, and not
+ * the shape of a provisional one (`user-` and 8 hex digits). The backend
+ * checks it too (`invalid_username`) and says whether it's free
+ * (`username_taken`).
+ */
+export function isValidUsername(value: string): boolean {
+  const name = value.trim();
+  if (!/^[A-Za-z0-9._-]{3,150}$/.test(name)) return false;
+  return !/^user-[0-9a-f]{8}$/i.test(name);
 }
 
 /** Largest picture the backend accepts (`MAX_UPLOAD_BYTES`), checked here too. */

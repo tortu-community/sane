@@ -35,6 +35,17 @@ describe("avatarInitials", () => {
     expect(avatarInitials("   ", "sam_o+tag@example.com")).toBe("ST");
   });
 
+  it("uses the provider's username before the email when there is no name", () => {
+    expect(avatarInitials(null, "x@example.com", "pat.lee")).toBe("PL");
+    expect(avatarInitials("", "x@example.com", "dougdaulton")).toBe("D");
+    // A username that is itself an email reads like one.
+    expect(avatarInitials(null, "x@example.com", "sam.o@example.com")).toBe("SO");
+    // The display name still comes first; a blank username falls through to the email.
+    expect(avatarInitials("Pat Lee", "x@example.com", "zed")).toBe("PL");
+    expect(avatarInitials(null, "pat@example.com", "  ")).toBe("P");
+    expect(avatarInitials(null, "pat@example.com", "🙂")).toBe("P");
+  });
+
   it("keeps accented and non-Latin letters whole and skips symbols", () => {
     expect(avatarInitials("élodie Ørsted")).toBe("ÉØ");
     expect(avatarInitials("山田 太郎")).toBe("山太");
@@ -74,6 +85,13 @@ describe("Avatar", () => {
     expect(html).not.toContain("<img");
     const { background } = avatarColors("pat@example.com");
     expect(html).toContain(`background-color:${background}`);
+  });
+
+  it("takes the initials from the username when there is no name", () => {
+    const html = renderToStaticMarkup(
+      createElement(Avatar, { username: "doug.daulton", email: "x@example.com", alt: "" }),
+    );
+    expect(html).toContain(">DD</span>");
   });
 
   it("shows the picture with its alt text when there is one", () => {

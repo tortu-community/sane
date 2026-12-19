@@ -11,12 +11,14 @@
       "email": "Email",
       "password": "Password",
       "copy": "Copy",
-      "copied": "Copied"
+      "copied": "Copied",
+      "username": "Username"
     },
     "validation": {
       "email": "Enter a valid email",
       "passwordRequired": "Password is required",
-      "passwordMin": "Password must be at least {min} characters"
+      "passwordMin": "Password must be at least {min} characters",
+      "username": "Use 3 to 150 letters, digits, dots, underscores or hyphens."
     },
     "login": {
       "title": {
@@ -63,7 +65,8 @@
         "label": "Email me a sign-in link",
         "sending": "Sending…",
         "send": "Send sign-in link"
-      }
+      },
+      "usernameHelp": "Shown to people here in place of your email. Letters, digits, dots, underscores and hyphens."
     },
     "checkEmail": {
       "title": "Check your email",
@@ -113,7 +116,11 @@
         "pictureRemoved": "Picture removed. Your initials show instead.",
         "uploadFailed": "Couldn't update your picture. Try again.",
         "removeFailed": "Couldn't remove your picture. Try again.",
-        "emailHelp": "Used for login and notifications."
+        "emailHelp": "Used for login and notifications.",
+        "username": "Username",
+        "usernameHelpProvider": "From your sign-in provider. To change it, change it there.",
+        "usernameHelpChosen": "Shown in place of your email when you have no display name. It can't be changed here.",
+        "usernameHelpProvisional": "A temporary name until your sign-in provider sends yours."
       },
       "language": {
         "title": "Language",
@@ -369,7 +376,7 @@
         "tableTitle": "All users",
         "caption": "Users",
         "empty": "No users match.",
-        "search": "Search by email or name",
+        "search": "Search by email, name or username",
         "show": "Show",
         "statuses": {
           "all": "All users",
@@ -377,22 +384,24 @@
           "deleted": "Deleted"
         },
         "name": "Display name",
+        "username": "Username",
         "admin": "Sane admin",
         "created": "Created",
         "deleted": "Deleted",
         "view": "View",
-        "viewUser": "View {email}",
+        "viewUser": "View {name}",
         "delete": "Delete",
-        "deleteUser": "Delete {email}",
+        "deleteUser": "Delete {name}",
         "confirmTitle": "Delete this user?",
-        "confirmBody": "{email} will be signed out everywhere and can't sign in again. Their open invites are revoked. Their groups, connections and history are kept.",
+        "confirmBody": "{name} will be signed out everywhere and can't sign in again. Their open invites are revoked. Their groups, connections and history are kept.",
         "confirm": "Delete user",
-        "deletedMessage": "Deleted {email}.",
+        "deletedMessage": "Deleted {name}.",
         "loadFailed": "Couldn't load users.",
         "loadOneFailed": "Couldn't load this user.",
         "user": "User",
         "groups": "Groups",
-        "noGroups": "Not in any group."
+        "noGroups": "Not in any group.",
+        "provisional": "provisional"
       },
       "members": {
         "title": "Members",
@@ -401,23 +410,24 @@
         "members": "Members",
         "membersCaption": "Members of {group}",
         "noMembers": "No members.",
+        "name": "Name",
         "joined": "Joined",
         "remove": "Remove",
-        "removeMember": "Remove {email}",
-        "roleFor": "Role for {email}",
+        "removeMember": "Remove {name}",
+        "roleFor": "Role for {name}",
         "confirmRemove": "Remove this member?",
-        "confirmRemoveBody": "{email} loses access to {group}. What they made here is kept, and you can invite them again.",
-        "removed": "Removed {email}.",
-        "roleChanged": "{email} is now {role}.",
+        "confirmRemoveBody": "{name} loses access to {group}. What they made here is kept, and you can invite them again.",
+        "removed": "Removed {name}.",
+        "roleChanged": "{name} is now {role}.",
         "requests": "Requests to join",
         "noRequests": "No one is waiting.",
         "requested": "Asked",
         "approve": "Approve",
-        "approveRequest": "Approve {email}",
+        "approveRequest": "Approve {name}",
         "decline": "Decline",
-        "declineRequest": "Decline {email}",
-        "approved": "Let {email} in.",
-        "declined": "Declined {email}.",
+        "declineRequest": "Decline {name}",
+        "approved": "Let {name} in.",
+        "declined": "Declined {name}.",
         "invites": "Invites",
         "invitesCaption": "Open invites",
         "noInvites": "No open invites.",
@@ -446,7 +456,7 @@
         "action": "Action",
         "actionHint": "Exact (user.delete), or a prefix ending in a dot (membership.).",
         "actor": "Actor",
-        "actorHint": "An email address or an id.",
+        "actorHint": "An email address, a username or an id.",
         "from": "From",
         "to": "To",
         "scope": "Rows from",
@@ -535,6 +545,15 @@
         "restarted": "The server restarted.",
         "restartSlow": "The server hasn't come back yet. Reload this page in a minute."
       }
+    },
+    "chooseUsername": {
+      "title": "Choose a username",
+      "description": "People here see it in place of your email. You can't change it later, so pick one you'll keep.",
+      "help": "3 to 150 letters, digits, dots, underscores or hyphens.",
+      "submit": "Save username",
+      "working": "Saving…",
+      "failed": "Couldn't save your username. Try again.",
+      "signOut": "Sign out"
     }
   }
 }

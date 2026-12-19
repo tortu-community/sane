@@ -39,6 +39,7 @@ from tests.auth.test_oauth_microsoft import (
     _mint_id_token,
     _patch_provider,
 )
+from tests.usernames import username_for
 
 PASSWORD = "correct-horse-battery-staple"
 REGISTER = "/api/v1/auth/register"
@@ -237,14 +238,18 @@ async def test_new_account_must_pass_the_gate(db_session: AsyncSession, closed) 
 
 
 async def test_register_open_by_default(client: AsyncClient) -> None:
-    resp = await client.post(REGISTER, json={"email": "ada@example.com", "password": PASSWORD})
+    resp = await client.post(
+        REGISTER, json={"email": "ada@example.com", "username": "ada", "password": PASSWORD}
+    )
     assert resp.status_code == 201
 
 
 async def test_register_closed_refuses_with_one_slug(client: AsyncClient, closed) -> None:
     closed("allowlist", emails="ada@example.com")
     for email in ("ada@example.com", "eve@elsewhere.net"):  # listed or not: same answer
-        resp = await client.post(REGISTER, json={"email": email, "password": PASSWORD})
+        resp = await client.post(
+            REGISTER, json={"email": email, "username": username_for(email), "password": PASSWORD}
+        )
         assert resp.status_code == 403
         body = resp.json()
         assert body["error"] == "signup_not_allowed"
@@ -258,7 +263,9 @@ async def test_register_closed_hides_taken_emails(
     await create_user(db_session, email="ada@example.com", password=PASSWORD)
     await db_session.commit()
     closed("invite_only")
-    resp = await client.post(REGISTER, json={"email": "ada@example.com", "password": PASSWORD})
+    resp = await client.post(
+        REGISTER, json={"email": "ada@example.com", "username": "ada", "password": PASSWORD}
+    )
     assert resp.status_code == 403  # not 409: a closed app doesn't say who has an account
     assert resp.json()["error"] == "signup_not_allowed"
 
@@ -269,12 +276,24 @@ async def test_register_with_invite_token(
     closed("invite_only")
     token = await _owner_with_invite(db_session, "ada@example.com")
     resp = await client.post(
-        REGISTER, json={"email": "ada@example.com", "password": PASSWORD, "invite_token": token}
+        REGISTER,
+        json={
+            "email": "ada@example.com",
+            "username": "ada",
+            "password": PASSWORD,
+            "invite_token": token,
+        },
     )
     assert resp.status_code == 201, resp.text
     # Someone else can't use it.
     resp = await client.post(
-        REGISTER, json={"email": "eve@example.com", "password": PASSWORD, "invite_token": token}
+        REGISTER,
+        json={
+            "email": "eve@example.com",
+            "username": "eve",
+            "password": PASSWORD,
+            "invite_token": token,
+        },
     )
     assert resp.status_code == 403
 

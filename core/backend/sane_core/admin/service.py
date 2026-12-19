@@ -24,11 +24,12 @@ from sane_core.audit.models import AuditEvent
 from sane_core.auth.models import User
 from sane_core.service_keys.models import ServiceKey, ServiceKeyOwnerKind
 from sane_core.tenancy.models import Membership, Tenant
+from sane_core.users.names import label_of
 
 DEFAULT_PAGE_SIZE = 25
 MAX_PAGE_SIZE = 100
 
-UserSort = Literal["email", "display_name", "created_at", "deleted_at", "is_sane_admin"]
+UserSort = Literal["email", "display_name", "username", "created_at", "deleted_at", "is_sane_admin"]
 UserStatus = Literal["all", "active", "deleted"]
 SortOrder = Literal["asc", "desc"]
 
@@ -63,7 +64,8 @@ async def list_users(
 ) -> Page[User]:
     """Every user, deleted ones included unless *status* says otherwise.
 
-    *q* matches anywhere in the email or the display name, ignoring case.
+    *q* matches anywhere in the email, the display name or the username,
+    ignoring case.
     Ties sort by id, so paging is stable.
     """
     stmt = select(User)
@@ -73,6 +75,7 @@ async def list_users(
             or_(
                 func.lower(User.email).contains(needle, autoescape=True),
                 func.lower(func.coalesce(User.display_name, "")).contains(needle, autoescape=True),
+                func.lower(User.username).contains(needle, autoescape=True),
             )
         )
     if status == "active":
@@ -125,6 +128,9 @@ async def list_user_groups(db: AsyncSession, user_id: str) -> list[UserGroup]:
 class AuditRow:
     event: AuditEvent
     actor_email: str | None
+    #: How the actor is shown (:func:`sane_core.users.names.user_label`), for a
+    #: user actor that still exists.
+    actor_name: str | None = None
 
 
 async def list_audit_events(
@@ -143,11 +149,12 @@ async def list_audit_events(
     * ``tenant_id``: only that group's rows (``None``: every row).
     * ``action``: an exact action (``user.delete``), or a prefix ending in a
       dot (``membership.``).
-    * ``actor``: an actor id, or a user's email (any case).
+    * ``actor``: an actor id, a user's email or a user's username (any
+      case).
     * ``since`` / ``until``: ``occurred_at`` from ``since`` up to (not
       including) ``until``.
     """
-    stmt = select(AuditEvent, User.email).outerjoin(
+    stmt = select(AuditEvent, User.email, User.display_name, User.username).outerjoin(
         User, and_(AuditEvent.actor_kind == "user", User.id == AuditEvent.actor_id)
     )
     if tenant_id is not None:
@@ -160,7 +167,13 @@ async def list_audit_events(
             stmt = stmt.where(AuditEvent.action == wanted)
     if actor and actor.strip():
         who = actor.strip()
-        stmt = stmt.where(or_(AuditEvent.actor_id == who, func.lower(User.email) == who.lower()))
+        stmt = stmt.where(
+            or_(
+                AuditEvent.actor_id == who,
+                func.lower(User.email) == who.lower(),
+                func.lower(User.username) == who.lower(),
+            )
+        )
     if since is not None:
         stmt = stmt.where(AuditEvent.occurred_at >= since)
     if until is not None:
@@ -168,7 +181,18 @@ async def list_audit_events(
     stmt = stmt.order_by(AuditEvent.occurred_at.desc(), AuditEvent.id.desc())
     page = await _page(db, stmt, limit=limit, offset=offset)
     return Page(
-        items=[AuditRow(event=event, actor_email=email) for event, email in page.items],
+        items=[
+            AuditRow(
+                event=event,
+                actor_email=email,
+                actor_name=(
+                    label_of(email=email, display_name=display_name, username=username)
+                    if email is not None
+                    else None
+                ),
+            )
+            for event, email, display_name, username in page.items
+        ],
         total=page.total,
     )
 

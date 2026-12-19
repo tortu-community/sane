@@ -68,7 +68,7 @@ async def test_sign_up_refuses_a_common_password(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     response = await client.post(
-        REGISTER, json={"email": "pat@example.com", "password": "Baseball1"}
+        REGISTER, json={"email": "pat@example.com", "username": "pat", "password": "Baseball1"}
     )
 
     assert response.status_code == 422

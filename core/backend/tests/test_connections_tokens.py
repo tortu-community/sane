@@ -240,7 +240,11 @@ def test_delegated_token_is_expired_handles_tz_naive_expires_at() -> None:
 async def _register(client: AsyncClient) -> None:
     response = await client.post(
         "/api/v1/auth/register",
-        json={"email": "user@example.com", "password": "correct-horse-battery-staple"},
+        json={
+            "email": "user@example.com",
+            "username": "user",
+            "password": "correct-horse-battery-staple",
+        },
     )
     assert response.status_code == 201
 

@@ -16,6 +16,7 @@ from sane_core.config import Settings, get_settings
 from sane_core.database import get_db
 from sane_core.main import create_app
 from sane_core.tenancy import router as groups_router
+from tests.usernames import username_for
 
 PASSWORD = "correct-horse-battery-staple"
 API = "/api/v1/groups"
@@ -32,7 +33,8 @@ async def sign_up(app) -> AsyncGenerator[SignUp, None]:
         client = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
         clients.append(client)
         resp = await client.post(
-            "/api/v1/auth/register", json={"email": email, "password": PASSWORD}
+            "/api/v1/auth/register",
+            json={"email": email, "username": username_for(email), "password": PASSWORD},
         )
         assert resp.status_code == 201, resp.text
         return client
@@ -318,6 +320,32 @@ async def test_invite_is_emailed_when_a_sender_is_set(
     assert "to=bob@example.com" in sent
     assert "Our home" in sent
     assert _token(resp.json()["accept_url"]) in sent
+    # No display name: the inviter is named by their username, not their email.
+    assert "ada invited you" in sent
+    assert "ada@example.com" not in sent
+
+
+async def test_invite_email_names_the_inviter_by_username(
+    sign_up: SignUp,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("MAGIC_LINK_PROVIDER", "console")
+    monkeypatch.setenv("EMAIL_FROM", "hello@example.com")
+    get_settings.cache_clear()
+    ada = await sign_up("ada@example.com")
+    gid = await _group(ada)
+    await db_session.execute(
+        update(User).where(User.email == "ada@example.com").values(username="ada-k")
+    )
+    await db_session.commit()
+
+    with caplog.at_level(logging.INFO, logger="sane_core.auth.email.console"):
+        resp = await ada.post(f"{API}/{gid}/invites", json={"email": "bob@example.com"})
+    assert resp.json()["email_sent"] is True
+    assert "ada-k invited you" in caplog.text
+    assert "ada@example.com" not in caplog.text
 
 
 async def test_invite_email_failure_is_reported_not_raised(
@@ -439,7 +467,8 @@ async def test_works_behind_the_tenancy_firewall(
     monkeypatch.setattr("sane_core.tenancy.middleware.get_sessionmaker", lambda: maker)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         resp = await c.post(
-            "/api/v1/auth/register", json={"email": "ada@example.com", "password": PASSWORD}
+            "/api/v1/auth/register",
+            json={"email": "ada@example.com", "username": "ada", "password": PASSWORD},
         )
         assert resp.status_code == 201
         resp = await c.post(API, json={"slug": "home"})

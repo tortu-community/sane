@@ -32,6 +32,7 @@ from sane_core.render import (
     validate_css_tokens,
 )
 from sane_core.themes.schemas import ThemeCreate
+from tests.usernames import username_for
 
 EMAIL = "gate@example.com"
 PASSWORD = "correct-horse-battery-staple"
@@ -41,7 +42,8 @@ _XSS = '<script>alert(1)</script><img src=x onerror="alert(1)"><b>keep me</b>'
 
 async def _register(client: AsyncClient) -> None:
     response = await client.post(
-        "/api/v1/auth/register", json={"email": EMAIL, "password": PASSWORD}
+        "/api/v1/auth/register",
+        json={"email": EMAIL, "username": username_for(EMAIL), "password": PASSWORD},
     )
     assert response.status_code == 201
 

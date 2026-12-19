@@ -347,6 +347,7 @@ function DeveloperToolsPanel() {
             <div className="mt-0.5 text-[11px] text-muted-foreground">
               {t("settings.devTools.enabledBy", {
                 who:
+                  config.developer_tools_enabled_by_name ??
                   config.developer_tools_enabled_by_email ??
                   t("settings.devTools.unknownUser"),
                 when: enabledAt,

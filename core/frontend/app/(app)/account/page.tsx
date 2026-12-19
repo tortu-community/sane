@@ -29,6 +29,8 @@ export default function AccountPage() {
   const user = useAuthStore((s) => s.user);
   const emailId = useId();
   const emailHintId = useId();
+  const usernameId = useId();
+  const usernameHintId = useId();
   const colorModeId = useId();
 
   return (
@@ -62,6 +64,28 @@ export default function AccountPage() {
               {t("account.profile.emailHelp")}
             </p>
           </div>
+          {user ? (
+            <div>
+              <label htmlFor={usernameId} className="mb-1 block text-xs font-medium">
+                {t("account.profile.username")}
+              </label>
+              <input
+                id={usernameId}
+                aria-describedby={usernameHintId}
+                type="text"
+                readOnly
+                value={user.username}
+                className="w-full rounded-md border border-input bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              />
+              <p id={usernameHintId} className="mt-1 text-xs text-muted-foreground">
+                {user.username_owned_by_provider
+                  ? user.username_provisional
+                    ? t("account.profile.usernameHelpProvisional")
+                    : t("account.profile.usernameHelpProvider")
+                  : t("account.profile.usernameHelpChosen")}
+              </p>
+            </div>
+          ) : null}
         </div>
       </section>
 

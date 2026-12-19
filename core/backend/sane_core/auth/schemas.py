@@ -18,6 +18,7 @@ from pydantic import (
 
 from sane_core.auth.passwords import MAX_LENGTH as PASSWORD_MAX
 from sane_core.auth.passwords import MIN_LENGTH as PASSWORD_MIN
+from sane_core.auth.username_rules import USERNAME_MAX
 from sane_core.demo.banner import DemoInfo
 from sane_core.users.languages import SUPPORTED_LANGUAGES, normalize_language_tag
 
@@ -26,6 +27,15 @@ class RegisterRequest(BaseModel):
     """POST /api/v1/auth/register body."""
 
     email: EmailStr
+    username: str = Field(
+        min_length=1,
+        max_length=USERNAME_MAX,
+        description=(
+            "The username to sign up with: 3 to 150 letters, digits, '.', '_' or '-', "
+            "unique ignoring case. A taken one is a 409 username_taken; a bad one a "
+            "422 invalid_username."
+        ),
+    )
     password: str = Field(
         min_length=PASSWORD_MIN,
         max_length=PASSWORD_MAX,
@@ -103,6 +113,20 @@ class UserPublic(BaseModel):
     created_at: datetime
     is_sane_admin: bool = False
     display_name: str | None = None
+    #: Every account has one, unique ignoring case. Authentik owns it for an
+    #: account that signs in there; otherwise the person chose it, or it is
+    #: a provisional name Sane gave (``username_provisional``).
+    username: str
+    #: True while the username is a provisional one (``user-`` and 8 hex
+    #: digits): the console asks the person to choose one.
+    username_provisional: bool = False
+    #: Whether the person may choose their username now (PATCH /me
+    #: ``username``): only while it's provisional, and never when Authentik
+    #: owns it.
+    username_editable: bool = False
+    #: Whether the sign-in provider (Authentik) owns the username: it changes
+    #: only there.
+    username_owned_by_provider: bool = False
     preferred_language: str | None = None
     picture_id: str | None = Field(default=None, exclude=True)
     picture_small_id: str | None = Field(default=None, exclude=True)
@@ -125,10 +149,20 @@ class ProfileUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    username: str | None = Field(
+        default=None,
+        max_length=USERNAME_MAX,
+        description=(
+            "Choose a username, only while yours is provisional and Authentik doesn't "
+            "own it (else 409 username_not_editable): 3 to 150 letters, digits, '.', "
+            "'_' or '-', unique ignoring case. Can't be cleared."
+        ),
+    )
+
     display_name: str | None = Field(
         default=None,
         max_length=200,
-        description="Name shown in the UI. Blank or null clears it (the email is shown).",
+        description=("Name shown in the UI. Blank or null clears it (the username is shown)."),
     )
     preferred_language: str | None = Field(
         default=None,

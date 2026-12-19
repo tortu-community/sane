@@ -82,7 +82,7 @@ done
 step "Upload a HEIC photo to the profile picture route"
 code=$(curl -sS -o "$work/register.json" -w '%{http_code}' -c "$work/jar" \
     -H "Origin: $origin" -H 'Content-Type: application/json' \
-    -d '{"email": "heic@example.com", "password": "correct-horse-battery-staple"}' \
+    -d '{"email": "heic@example.com", "username": "heic-test", "password": "correct-horse-battery-staple"}' \
     "$base/api/v1/auth/register")
 [[ $code == 201 ]] || fail "register: HTTP $code $(cat "$work/register.json")"
 

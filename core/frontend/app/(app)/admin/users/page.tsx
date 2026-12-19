@@ -43,9 +43,17 @@ import {
 } from "@/lib/api/admin";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth";
+import { userLabel } from "@/lib/users/label";
 
 const STATUSES: readonly UserStatus[] = ["all", "active", "deleted"];
-const SORTS: readonly UserSort[] = ["email", "display_name", "created_at", "deleted_at", "is_sane_admin"];
+const SORTS: readonly UserSort[] = [
+  "email",
+  "display_name",
+  "username",
+  "created_at",
+  "deleted_at",
+  "is_sane_admin",
+];
 const DEFAULT_SORT = { sort: "created_at" as UserSort, order: "desc" as const };
 const EMPTY: AdminUser[] = [];
 
@@ -116,6 +124,17 @@ function UsersTable() {
           header: t("users.name"),
           cell: (info) => info.getValue() ?? "",
         }),
+        helper.accessor("username", {
+          header: t("users.username"),
+          cell: (info) =>
+            info.row.original.username_provisional ? (
+              <span className="text-muted-foreground">
+                {info.getValue()} ({t("users.provisional")})
+              </span>
+            ) : (
+              info.getValue()
+            ),
+        }),
         helper.accessor("is_sane_admin", {
           header: t("users.admin"),
           sortDescFirst: true,
@@ -141,7 +160,7 @@ function UsersTable() {
                   variant="outline"
                   size="xs"
                   onClick={() => setViewing(user.id)}
-                  aria-label={t("users.viewUser", { email: user.email })}
+                  aria-label={t("users.viewUser", { name: userLabel(user) })}
                 >
                   {t("users.view")}
                 </Button>
@@ -150,7 +169,7 @@ function UsersTable() {
                     variant="outline"
                     size="xs"
                     onClick={() => setDeleting(user)}
-                    aria-label={t("users.deleteUser", { email: user.email })}
+                    aria-label={t("users.deleteUser", { name: userLabel(user) })}
                   >
                     {t("users.delete")}
                   </Button>
@@ -228,12 +247,12 @@ function UsersTable() {
           if (!open) setDeleting(null);
         }}
         title={t("users.confirmTitle")}
-        description={deleting ? t("users.confirmBody", { email: deleting.email }) : ""}
+        description={deleting ? t("users.confirmBody", { name: userLabel(deleting) }) : ""}
         confirmLabel={t("users.confirm")}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteUser(deleting.id);
-          setMessage(t("users.deletedMessage", { email: deleting.email }));
+          setMessage(t("users.deletedMessage", { name: userLabel(deleting) }));
           setVersion((v) => v + 1);
         }}
       />
@@ -275,7 +294,7 @@ function UserDetailDialog({ userId, onClose }: { userId: string | null; onClose:
     >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{detail?.display_name || detail?.email || t("admin.users.user")}</DialogTitle>
+          <DialogTitle>{detail ? userLabel(detail) : t("admin.users.user")}</DialogTitle>
           <DialogDescription>{detail ? detail.email : t("common.loading")}</DialogDescription>
         </DialogHeader>
         {error ? (
@@ -286,6 +305,11 @@ function UserDetailDialog({ userId, onClose }: { userId: string | null; onClose:
         {detail ? (
           <div className="space-y-3 text-xs">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              <dt className="text-muted-foreground">{t("admin.users.username")}</dt>
+              <dd>
+                {detail.username}
+                {detail.username_provisional ? ` (${t("admin.users.provisional")})` : null}
+              </dd>
               <dt className="text-muted-foreground">{t("admin.users.admin")}</dt>
               <dd>{detail.is_sane_admin ? t("admin.common.yes") : t("admin.common.no")}</dd>
               <dt className="text-muted-foreground">{t("admin.users.created")}</dt>

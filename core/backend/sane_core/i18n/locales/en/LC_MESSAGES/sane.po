@@ -266,3 +266,12 @@ msgstr "Your current password isn't right."
 
 msgid "sane.error.no_password"
 msgstr "Your account signs in without a password, so there's none to change."
+
+msgid "sane.error.invalid_username"
+msgstr "A username is {min} to {max} letters, digits, dots, underscores or hyphens, and can't look like user- followed by 8 letters and digits."
+
+msgid "sane.error.username_taken"
+msgstr "That username is taken. Choose another."
+
+msgid "sane.error.username_not_editable"
+msgstr "You can't change your username here."

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Authentication routes — /providers, /register, /login, /logout, /me.
 
-``PATCH /me`` changes the caller's own profile (display name, language), and
+``PATCH /me`` changes the caller's own profile (display name, language, and
+a username in place of a provisional one), and
 ``POST /me/password`` their password (the current one is needed too).
 Two-step sign-in lives under ``/two-step`` (:mod:`sane_core.auth.two_step_router`).
 
@@ -57,6 +58,8 @@ from sane_core.auth.service import (
 )
 from sane_core.auth.signup import check_signup_allowed
 from sane_core.auth.two_step_router import router as two_step_router
+from sane_core.auth.username_rules import UsernameTakenError, check_chosen_username
+from sane_core.auth.usernames import choose_username, username_taken
 from sane_core.config import get_settings
 from sane_core.database import commit_before_raise
 from sane_core.demo.banner import demo_info
@@ -148,8 +151,11 @@ async def register(
 ) -> UserPublic:
     """Create a new user, open a session, return the user shape.
 
-    Sets the session cookie as a side effect. Duplicate emails return 409; a
-    common password (:mod:`sane_core.auth.passwords`) is a 422
+    Sets the session cookie as a side effect. The username is required: a bad
+    one is a 422 ``invalid_username``, and one another account has (ignoring
+    case) a 409 ``username_taken``, checked before the email so that answer
+    says nothing about which emails have accounts. Duplicate emails return
+    409; a common password (:mod:`sane_core.auth.passwords`) is a 422
     ``password_too_common``. When sign-ups are closed, a password sign-up proves nothing about its
     email, so it needs the token of an open invite to that email
     (``invite_token``); anything else is ``signup_not_allowed`` (403). The
@@ -161,6 +167,9 @@ async def register(
         db, email=payload.email, email_verified=False, invite_token=payload.invite_token
     )
     check_new_password(payload.password)
+    username = check_chosen_username(payload.username)
+    if await username_taken(db, username):
+        raise UsernameTakenError
     existing = await get_user_by_email(db, payload.email)
     if existing is not None:
         raise HTTPException(
@@ -169,7 +178,9 @@ async def register(
         )
 
     try:
-        user = await create_user(db, email=payload.email, password=payload.password)
+        user = await create_user(
+            db, email=payload.email, password=payload.password, username=username
+        )
     except IntegrityError as exc:  # pragma: no cover — defense against race
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -268,12 +279,17 @@ async def me(user: CurrentUser) -> UserPublic:
     summary="Update the authenticated user's own profile",
 )
 async def update_me(payload: ProfileUpdate, user: CurrentUser, db: DbSession) -> UserPublic:
-    """Change the caller's display name and/or preferred language.
+    """Change the caller's display name, preferred language and/or username.
 
     Only the fields sent change; ``null`` clears one. An unknown field or a
-    language Sane doesn't ship is a 422.
+    language Sane doesn't ship is a 422. ``username`` sets a chosen name in
+    place of a provisional one: refused with 409 ``username_not_editable``
+    once one is chosen or when Authentik owns it, 422 ``invalid_username``
+    for a bad (or null) one, 409 ``username_taken`` for another account's.
     """
     changes = payload.model_dump(include=payload.model_fields_set)
+    if "username" in changes:
+        await choose_username(db, user, changes.pop("username"), source="self", actor=user)
     await update_profile(db, user, **changes)
     return UserPublic.model_validate(user)
 

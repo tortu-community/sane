@@ -44,7 +44,7 @@ export default async function globalSetup() {
     await ok(
       "signing up",
       api.post("/api/v1/auth/register", {
-        data: { email: A11Y_EMAIL, password: A11Y_PASSWORD },
+        data: { email: A11Y_EMAIL, username: "a11y-admin", password: A11Y_PASSWORD },
       }),
     );
 
@@ -64,7 +64,7 @@ export default async function globalSetup() {
       await ok(
         "signing up the guest",
         guest.post("/api/v1/auth/register", {
-          data: { email: A11Y_GUEST_EMAIL, password: A11Y_PASSWORD },
+          data: { email: A11Y_GUEST_EMAIL, username: "a11y-guest", password: A11Y_PASSWORD },
         }),
       );
       await ok(

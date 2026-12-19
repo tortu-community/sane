@@ -15,12 +15,14 @@
       "email": "E-mail",
       "password": "Mot de passe",
       "copy": "Copier",
-      "copied": "Copié"
+      "copied": "Copié",
+      "username": "Nom d'utilisateur"
     },
     "validation": {
       "email": "Saisissez une adresse e-mail valide",
       "passwordRequired": "Le mot de passe est obligatoire",
-      "passwordMin": "Le mot de passe doit contenir au moins {min} caractères"
+      "passwordMin": "Le mot de passe doit contenir au moins {min} caractères",
+      "username": "Utilisez de 3 à 150 lettres, chiffres, points, tirets bas ou tirets."
     },
     "login": {
       "title": {
@@ -67,7 +69,8 @@
         "label": "M'envoyer un lien de connexion",
         "sending": "Envoi…",
         "send": "Envoyer le lien de connexion"
-      }
+      },
+      "usernameHelp": "Affiché aux autres ici à la place de votre e-mail. Lettres, chiffres, points, tirets bas et tirets."
     },
     "checkEmail": {
       "title": "Consultez vos e-mails",
@@ -117,7 +120,11 @@
         "pictureRemoved": "Photo retirée. Vos initiales s'affichent à la place.",
         "uploadFailed": "Impossible de mettre à jour votre photo. Réessayez.",
         "removeFailed": "Impossible de retirer votre photo. Réessayez.",
-        "emailHelp": "Utilisé pour la connexion et les notifications."
+        "emailHelp": "Utilisé pour la connexion et les notifications.",
+        "username": "Nom d'utilisateur",
+        "usernameHelpProvider": "Fourni par votre service de connexion. Pour le changer, changez-le là-bas.",
+        "usernameHelpChosen": "Affiché à la place de votre e-mail quand vous n'avez pas de nom affiché. Il ne peut pas être changé ici.",
+        "usernameHelpProvisional": "Un nom temporaire en attendant que votre service de connexion envoie le vôtre."
       },
       "language": {
         "title": "Langue",
@@ -373,7 +380,7 @@
         "tableTitle": "Tous les utilisateurs",
         "caption": "Utilisateurs",
         "empty": "Aucun utilisateur ne correspond.",
-        "search": "Rechercher par e-mail ou par nom",
+        "search": "Rechercher par e-mail, nom ou nom d'utilisateur",
         "show": "Afficher",
         "statuses": {
           "all": "Tous les utilisateurs",
@@ -381,22 +388,24 @@
           "deleted": "Supprimés"
         },
         "name": "Nom affiché",
+        "username": "Nom d'utilisateur",
         "admin": "Administrateur de Sane",
         "created": "Créé le",
         "deleted": "Supprimé",
         "view": "Voir",
-        "viewUser": "Voir {email}",
+        "viewUser": "Voir {name}",
         "delete": "Supprimer",
-        "deleteUser": "Supprimer {email}",
+        "deleteUser": "Supprimer {name}",
         "confirmTitle": "Supprimer cet utilisateur ?",
-        "confirmBody": "{email} sera déconnecté partout et ne pourra plus se connecter. Ses invitations en cours sont révoquées. Ses groupes, connexions et son historique sont conservés.",
+        "confirmBody": "{name} sera déconnecté partout et ne pourra plus se connecter. Ses invitations en cours sont révoquées. Ses groupes, connexions et son historique sont conservés.",
         "confirm": "Supprimer l'utilisateur",
-        "deletedMessage": "{email} a été supprimé.",
+        "deletedMessage": "{name} a été supprimé.",
         "loadFailed": "Impossible de charger les utilisateurs.",
         "loadOneFailed": "Impossible de charger cet utilisateur.",
         "user": "Utilisateur",
         "groups": "Groupes",
-        "noGroups": "Dans aucun groupe."
+        "noGroups": "Dans aucun groupe.",
+        "provisional": "provisoire"
       },
       "members": {
         "title": "Membres",
@@ -405,23 +414,24 @@
         "members": "Membres",
         "membersCaption": "Membres de {group}",
         "noMembers": "Aucun membre.",
+        "name": "Nom",
         "joined": "Arrivé le",
         "remove": "Retirer",
-        "removeMember": "Retirer {email}",
-        "roleFor": "Rôle de {email}",
+        "removeMember": "Retirer {name}",
+        "roleFor": "Rôle de {name}",
         "confirmRemove": "Retirer ce membre ?",
-        "confirmRemoveBody": "{email} perd l'accès à {group}. Ce qui a été créé ici est conservé, et vous pourrez l'inviter de nouveau.",
-        "removed": "{email} a été retiré.",
-        "roleChanged": "{email} est maintenant {role}.",
+        "confirmRemoveBody": "{name} perd l'accès à {group}. Ce qui a été créé ici est conservé, et vous pourrez l'inviter de nouveau.",
+        "removed": "{name} a été retiré.",
+        "roleChanged": "{name} est maintenant {role}.",
         "requests": "Demandes d'adhésion",
         "noRequests": "Personne n'attend.",
         "requested": "Demandé le",
         "approve": "Accepter",
-        "approveRequest": "Accepter {email}",
+        "approveRequest": "Accepter {name}",
         "decline": "Refuser",
-        "declineRequest": "Refuser {email}",
-        "approved": "{email} a été admis.",
-        "declined": "{email} a été refusé.",
+        "declineRequest": "Refuser {name}",
+        "approved": "{name} a été admis.",
+        "declined": "{name} a été refusé.",
         "invites": "Invitations",
         "invitesCaption": "Invitations en cours",
         "noInvites": "Aucune invitation en cours.",
@@ -450,7 +460,7 @@
         "action": "Action",
         "actionHint": "Exacte (user.delete), ou un préfixe terminé par un point (membership.).",
         "actor": "Auteur",
-        "actorHint": "Une adresse e-mail ou un identifiant.",
+        "actorHint": "Une adresse e-mail, un nom d'utilisateur ou un identifiant.",
         "from": "Du",
         "to": "Au",
         "scope": "Lignes de",
@@ -539,6 +549,15 @@
         "restarted": "Le serveur a redémarré.",
         "restartSlow": "Le serveur n’est pas encore revenu. Rechargez cette page dans une minute."
       }
+    },
+    "chooseUsername": {
+      "title": "Choisissez un nom d'utilisateur",
+      "description": "Les autres ici le voient à la place de votre e-mail. Vous ne pourrez pas le changer ensuite, choisissez-en un que vous garderez.",
+      "help": "De 3 à 150 lettres, chiffres, points, tirets bas ou tirets.",
+      "submit": "Enregistrer le nom d'utilisateur",
+      "working": "Enregistrement…",
+      "failed": "Impossible d'enregistrer votre nom d'utilisateur. Réessayez.",
+      "signOut": "Se déconnecter"
     }
   }
 }

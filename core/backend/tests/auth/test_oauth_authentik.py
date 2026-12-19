@@ -18,10 +18,16 @@ Covers:
   signed in as the same user refreshes that session (new token); groups older
   than PROVIDER_GROUPS_MAX_AGE_MINUTES are stale and match nothing
 - settings validation: URL must be an origin, slug must be a plain segment
+- ``preferred_username`` is the user's username, owned by Authentik: each
+  sign-in refreshes it, a missing or unusable claim keeps the old one, a name
+  another account has keeps the account's own (a new one gets a provisional
+  name), and the person can't change it in Sane
 """
 
 from __future__ import annotations
 
+import logging
+import re
 import time
 from collections.abc import AsyncGenerator
 from contextlib import nullcontext
@@ -37,11 +43,13 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from sane_core.audit.models import AuditEvent
 from sane_core.auth.deps import SESSION_COOKIE_NAME, get_provider_groups
 from sane_core.auth.models import ExternalIdentity, Session, User
 from sane_core.auth.service import (
     PROVIDER_GROUPS_MAX_COUNT,
     clean_provider_groups,
+    create_user,
     provider_groups_for,
 )
 from sane_core.config import Settings, get_settings
@@ -100,6 +108,7 @@ def _mint_id_token(
     email: str = "doug@example.com",
     email_verified: bool | None = True,
     groups: list[str] | None = None,
+    preferred_username: object = None,
 ) -> str:
     now = int(time.time())
     header: dict[str, Any] = {"alg": "RS256", "kid": _TEST_KEY.kid}
@@ -115,6 +124,8 @@ def _mint_id_token(
         claims["email_verified"] = email_verified
     if groups is not None:
         claims["groups"] = groups
+    if preferred_username is not None:
+        claims["preferred_username"] = preferred_username
     return joserfc_jwt.encode(header, claims, _TEST_KEY)
 
 
@@ -525,3 +536,271 @@ def test_a_timestamp_without_a_zone_is_read_as_utc() -> None:
     assert groups.has("confirmers")
     assert groups.checked_at is not None
     assert groups.checked_at.tzinfo is UTC
+
+
+# ---------------------------------------------------------------------------
+# the username Authentik gives (preferred_username)
+# ---------------------------------------------------------------------------
+
+
+async def _sign_in_as(
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    preferred_username: object = None,
+    sub: str = "authentik-sub-1",
+    email: str = "doug@example.com",
+):
+    client.cookies.clear()
+    state, sealed = await _authorize(client)
+    token = _mint_id_token(preferred_username=preferred_username, sub=sub, email=email)
+    _patch_provider(monkeypatch, id_token=token)
+    resp = await _callback(client, state, sealed)
+    assert resp.status_code == 302, resp.text
+    return resp
+
+
+async def _user(sessionmaker: async_sessionmaker, email: str = "doug@example.com") -> User:
+    async with sessionmaker() as db:
+        return (await db.execute(select(User).where(User.email == email))).scalar_one()
+
+
+async def _username_updates(sessionmaker: async_sessionmaker) -> list[AuditEvent]:
+    async with sessionmaker() as db:
+        rows = await db.execute(
+            select(AuditEvent).where(AuditEvent.action == "user.username.update")
+        )
+        return list(rows.scalars().all())
+
+
+async def test_sign_in_keeps_the_username_and_me_shows_it(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    resp = await _sign_in_as(client, monkeypatch, preferred_username="  dougdaulton ")
+
+    user = await _user(sessionmaker)
+    assert user.username == "dougdaulton"
+    [event] = await _username_updates(sessionmaker)
+    assert event.actor_id == user.id
+    assert event.target_id == user.id
+    # The audit row says where the name came from, never the name itself.
+    assert event.details == {"source": "authentik"}
+
+    client.cookies.set(SESSION_COOKIE_NAME, resp.cookies[SESSION_COOKIE_NAME])
+    me = (await client.get("/api/v1/auth/me")).json()
+    assert me["username"] == "dougdaulton"
+    assert me["email"] == "doug@example.com"
+
+
+async def test_each_sign_in_refreshes_the_username(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    await _sign_in_as(client, monkeypatch, preferred_username="doug")
+    await _sign_in_as(client, monkeypatch, preferred_username="doug")  # unchanged: no new row
+    await _sign_in_as(client, monkeypatch, preferred_username="ddaulton")
+
+    assert (await _user(sessionmaker)).username == "ddaulton"
+    assert len(await _username_updates(sessionmaker)) == 2
+
+
+async def test_refreshing_signed_in_session_also_refreshes_the_username(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    """Signing in again while signed in (the groups refresh path) updates it too."""
+    client, sessionmaker = oauth_app
+    first = await _sign_in_as(client, monkeypatch, preferred_username="doug")
+    client.cookies.set(SESSION_COOKIE_NAME, first.cookies[SESSION_COOKIE_NAME])
+    state, sealed = await _authorize(client)
+    _patch_provider(monkeypatch, id_token=_mint_id_token(preferred_username="ddaulton"))
+    assert (await _callback(client, state, sealed)).status_code == 302
+
+    assert len(await _all_sessions(sessionmaker)) == 1
+    assert (await _user(sessionmaker)).username == "ddaulton"
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        None,  # no claim at all
+        "",
+        "   ",
+        "x" * 151,
+        "doug\x00",
+        "doug\u202egnirts",  # a right-to-left override
+        "zero\u200bwidth",
+        "two\nlines",
+        42,
+        ["doug"],
+        {"name": "doug"},
+    ],
+)
+async def test_missing_or_unusable_claim_keeps_the_stored_username(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+    claim: object,
+) -> None:
+    client, sessionmaker = oauth_app
+    await _sign_in_as(client, monkeypatch, preferred_username="doug")
+    await _sign_in_as(client, monkeypatch, preferred_username=claim)
+
+    assert (await _user(sessionmaker)).username == "doug"
+    assert len(await _username_updates(sessionmaker)) == 1
+
+
+async def _events(sessionmaker: async_sessionmaker, action: str) -> list[AuditEvent]:
+    async with sessionmaker() as db:
+        rows = await db.execute(select(AuditEvent).where(AuditEvent.action == action))
+        return list(rows.scalars().all())
+
+
+async def _me(client: AsyncClient, resp) -> dict[str, Any]:
+    client.cookies.set(SESSION_COOKIE_NAME, resp.cookies[SESSION_COOKIE_NAME])
+    return (await client.get("/api/v1/auth/me")).json()
+
+
+async def test_a_new_user_with_an_unusable_claim_gets_a_provisional_username(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    resp = await _sign_in_as(client, monkeypatch, preferred_username="bad\x07name")
+
+    user = await _user(sessionmaker)
+    assert re.fullmatch(r"user-[0-9a-f]{8}", user.username)
+    assert user.username_provisional is True
+    assert await _username_updates(sessionmaker) == []
+    me = await _me(client, resp)
+    # Authentik owns the name, so the person isn't asked to choose one here.
+    assert (me["username_provisional"], me["username_editable"]) == (True, False)
+    assert me["username_owned_by_provider"] is True
+
+
+async def test_a_later_sign_in_replaces_a_provisional_username(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    await _sign_in_as(client, monkeypatch)  # no claim at all
+    assert (await _user(sessionmaker)).username_provisional is True
+
+    resp = await _sign_in_as(client, monkeypatch, preferred_username="doug")
+    user = await _user(sessionmaker)
+    assert (user.username, user.username_provisional) == ("doug", False)
+    me = await _me(client, resp)
+    assert (me["username"], me["username_provisional"], me["username_editable"]) == (
+        "doug",
+        False,
+        False,
+    )
+
+
+async def test_a_name_another_account_has_doesnt_fail_the_sign_in(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A second person whose Authentik name is taken (ignoring case) keeps a provisional one."""
+    client, sessionmaker = oauth_app
+    await _sign_in_as(client, monkeypatch, preferred_username="pat")
+    with caplog.at_level(logging.WARNING, logger="sane_core.auth.usernames"):
+        resp = await _sign_in_as(
+            client,
+            monkeypatch,
+            preferred_username="PAT",
+            sub="authentik-sub-2",
+            email="pat@example.com",
+        )
+
+    assert (await _user(sessionmaker)).username == "pat"
+    second = await _user(sessionmaker, "pat@example.com")
+    assert re.fullmatch(r"user-[0-9a-f]{8}", second.username)
+    assert second.username_provisional is True
+    assert (await _me(client, resp))["email"] == "pat@example.com"  # signed in all the same
+
+    [conflict] = await _events(sessionmaker, "user.username.conflict")
+    assert (conflict.actor_id, conflict.target_id) == (second.id, second.id)
+    assert conflict.details == {"source": "authentik"}
+    # The warning names the account by id, never the names or the email.
+    [record] = [r for r in caplog.records if "username.conflict" in r.getMessage()]
+    assert second.id in record.getMessage()
+    assert "pat" not in record.getMessage().lower().replace("provider", "")
+
+
+async def test_an_account_keeps_its_name_when_authentik_sends_a_taken_one(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    await _sign_in_as(client, monkeypatch, preferred_username="pat")
+    await _sign_in_as(
+        client, monkeypatch, preferred_username="sam", sub="authentik-sub-2", email="s@example.com"
+    )
+    # Someone renames sam to pat at Authentik: the account keeps "sam".
+    await _sign_in_as(
+        client, monkeypatch, preferred_username="pat", sub="authentik-sub-2", email="s@example.com"
+    )
+
+    sam = await _user(sessionmaker, "s@example.com")
+    assert (sam.username, sam.username_provisional) == ("sam", False)
+    assert len(await _events(sessionmaker, "user.username.conflict")) == 1
+
+
+async def test_a_change_of_case_is_the_same_account_s_own_name(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    await _sign_in_as(client, monkeypatch, preferred_username="doug")
+    await _sign_in_as(client, monkeypatch, preferred_username="Doug")
+
+    assert (await _user(sessionmaker)).username == "Doug"
+    assert await _events(sessionmaker, "user.username.conflict") == []
+
+
+async def test_authentik_replaces_a_name_chosen_in_sane(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    """An account with a name chosen in Sane takes Authentik's once it signs in there."""
+    client, sessionmaker = oauth_app
+    async with sessionmaker() as db:
+        await create_user(db, email="doug@example.com", email_verified=True, username="chosen-here")
+        await db.commit()
+
+    resp = await _sign_in_as(client, monkeypatch, preferred_username="doug")
+    assert (await _user(sessionmaker)).username == "doug"
+    me = await _me(client, resp)
+    assert (me["username_owned_by_provider"], me["username_editable"]) == (True, False)
+
+
+async def test_the_username_is_read_only_through_me(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    resp = await _sign_in_as(client, monkeypatch, preferred_username="doug")
+    client.cookies.set(SESSION_COOKIE_NAME, resp.cookies[SESSION_COOKIE_NAME])
+
+    patched = await client.patch("/api/v1/auth/me", json={"username": "admin"})
+    assert patched.status_code == 409
+    assert patched.json()["error"] == "username_not_editable"
+    assert (await _user(sessionmaker)).username == "doug"
+
+
+async def test_a_provisional_authentik_name_cant_be_chosen_in_sane_either(
+    monkeypatch: pytest.MonkeyPatch,
+    oauth_app: tuple[AsyncClient, async_sessionmaker],
+) -> None:
+    client, sessionmaker = oauth_app
+    resp = await _sign_in_as(client, monkeypatch)  # no claim: provisional
+    client.cookies.set(SESSION_COOKIE_NAME, resp.cookies[SESSION_COOKIE_NAME])
+
+    patched = await client.patch("/api/v1/auth/me", json={"username": "doug"})
+    assert patched.status_code == 409
+    assert patched.json()["error"] == "username_not_editable"
+    assert (await _user(sessionmaker)).username_provisional is True

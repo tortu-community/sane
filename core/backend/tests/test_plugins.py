@@ -315,7 +315,11 @@ async def test_list_plugins_without_auth_returns_401(client: AsyncClient) -> Non
 async def test_list_plugins_returns_design_agent(client: AsyncClient) -> None:
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "user@example.com", "password": "correct-horse-battery-staple"},
+        json={
+            "email": "user@example.com",
+            "username": "user",
+            "password": "correct-horse-battery-staple",
+        },
     )
     response = await client.get("/api/v1/plugins")
     assert response.status_code == 200
@@ -330,7 +334,11 @@ async def test_plugin_manifest_shape(client: AsyncClient) -> None:
     """Existing fields byte-compatible; new fields additive (T010)."""
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "user2@example.com", "password": "correct-horse-battery-staple"},
+        json={
+            "email": "user2@example.com",
+            "username": "user2",
+            "password": "correct-horse-battery-staple",
+        },
     )
     response = await client.get("/api/v1/plugins")
     design_agent = next(p for p in response.json() if p["id"] == "design-agent")
@@ -355,7 +363,11 @@ async def test_publish_and_aggregate_rows_expose_bound_bindings_and_targets(
 ) -> None:
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "user3@example.com", "password": "correct-horse-battery-staple"},
+        json={
+            "email": "user3@example.com",
+            "username": "user3",
+            "password": "correct-horse-battery-staple",
+        },
     )
     response = await client.get("/api/v1/plugins")
     rows = {p["id"]: p for p in response.json()}
@@ -390,7 +402,11 @@ async def test_failed_and_skipped_rows_are_schema_complete(
     """Failed/skipped plugins appear with backfilled identity (T010)."""
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "user4@example.com", "password": "correct-horse-battery-staple"},
+        json={
+            "email": "user4@example.com",
+            "username": "user4",
+            "password": "correct-horse-battery-staple",
+        },
     )
     loader._STATUSES[:] = [
         PluginStatus(

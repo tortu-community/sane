@@ -18,6 +18,7 @@ from sane_core.auth.service import (
 )
 from sane_core.tenancy import GroupError, Membership, create_group, create_invite
 from sane_core.users import soft_delete_user
+from tests.usernames import username_for
 
 EMAIL = "gone@example.com"
 PASSWORD = "correct-horse-battery-staple"
@@ -114,7 +115,8 @@ async def test_a_deleted_user_cannot_be_invited(db: AsyncSession) -> None:
 
 async def test_routes_refuse_a_deleted_user(client: AsyncClient, db_session: AsyncSession) -> None:
     response = await client.post(
-        "/api/v1/auth/register", json={"email": EMAIL, "password": PASSWORD}
+        "/api/v1/auth/register",
+        json={"email": EMAIL, "username": username_for(EMAIL), "password": PASSWORD},
     )
     assert response.status_code == 201
     user = (await db_session.execute(select(User).where(User.email == EMAIL))).scalar_one()
@@ -125,5 +127,8 @@ async def test_routes_refuse_a_deleted_user(client: AsyncClient, db_session: Asy
     login = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": PASSWORD})
     assert login.status_code == 401
     assert login.json()["detail"] == "Invalid credentials"  # same answer as a wrong password
-    again = await client.post("/api/v1/auth/register", json={"email": EMAIL, "password": PASSWORD})
+    again = await client.post(
+        "/api/v1/auth/register",
+        json={"email": EMAIL, "username": username_for(EMAIL), "password": PASSWORD},
+    )
     assert again.status_code == 409  # the email stays taken

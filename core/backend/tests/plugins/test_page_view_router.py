@@ -13,13 +13,17 @@ from httpx import AsyncClient
 from sane_core.plugins import registry
 from sane_core.plugins.sockets import host
 from tests.plugins.fixtures import PageViewPlugin, RaisingPageViewPlugin
+from tests.usernames import username_for
 
 EMAIL = "page-view-tester@example.com"
 PASSWORD = "correct-horse-battery-staple"
 
 
 async def _register(client: AsyncClient) -> None:
-    await client.post("/api/v1/auth/register", json={"email": EMAIL, "password": PASSWORD})
+    await client.post(
+        "/api/v1/auth/register",
+        json={"email": EMAIL, "username": username_for(EMAIL), "password": PASSWORD},
+    )
 
 
 def _bind_good() -> None:

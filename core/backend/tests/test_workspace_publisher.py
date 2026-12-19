@@ -17,6 +17,7 @@ from sane_core.registry.schemas import ManifestSchema
 from sane_core.workspace import publisher as publisher_module
 from sane_core.workspace.models import PublicationAttempt, PublicationStatus
 from tests.fakes.blog.adapters import ghost as ghost_module
+from tests.usernames import username_for
 
 # Tier-3 dispatch needs a core/publish + core/aggregate fulfiller bound; the
 # real sane-plugin-publish / -aggregate packages were never built, so every
@@ -60,7 +61,8 @@ def _master_key(monkeypatch: pytest.MonkeyPatch):
 
 async def _register_user(client: AsyncClient) -> None:
     response = await client.post(
-        "/api/v1/auth/register", json={"email": EMAIL, "password": PASSWORD}
+        "/api/v1/auth/register",
+        json={"email": EMAIL, "username": username_for(EMAIL), "password": PASSWORD},
     )
     assert response.status_code == 201
 

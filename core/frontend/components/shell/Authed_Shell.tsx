@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@tortu-ai/sane-ui/ui/button";
+import { ChooseUsername } from "@/components/account/Choose_Username";
 import { ShellGrid } from "@/components/shell/Shell_Grid";
 import { syncLocaleCookie } from "@/lib/i18n/locale-cookie";
 import { useAuthStore } from "@/lib/stores/auth";
@@ -21,7 +22,10 @@ import { useAuthStore } from "@/lib/stores/auth";
  *     signing the user out.
  *
  * Once the user is known, the screens switch to their own language choice
- * (the `sane_locale` cookie, then a server re-render).
+ * (the `sane_locale` cookie, then a server re-render). An account whose
+ * username is still a provisional one it may replace sees only the "choose
+ * a username" step until it does; one whose name Authentik owns goes on as
+ * usual (Authentik sends the name at the next sign-in there).
  */
 export function AuthedShell({ children }: { children: React.ReactNode }) {
   const t = useTranslations("sane.common");
@@ -70,6 +74,10 @@ export function AuthedShell({ children }: { children: React.ReactNode }) {
         <div className="text-sm text-muted-foreground">{t("loading")}</div>
       </div>
     );
+  }
+
+  if (user.username_editable) {
+    return <ChooseUsername />;
   }
 
   return <ShellGrid>{children}</ShellGrid>;

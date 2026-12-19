@@ -28,6 +28,7 @@ from sane_core.connections.models import Connection, ConnectionType
 from sane_core.plugins.builtin.oauth_connect import connect as connect_mod
 from sane_core.plugins.builtin.oauth_connect import flows
 from sane_core.plugins.builtin.oauth_connect.connect import CONNECT_STATE_COOKIE
+from tests.usernames import username_for
 
 BASE = "https://app.example.com"
 CALLBACK = f"{BASE}/api/v1/auth/connect/google/callback"
@@ -76,7 +77,10 @@ def _token_endpoint(
 
 
 async def _sign_in(client: AsyncClient, email: str = "owner@example.com") -> None:
-    resp = await client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD})
+    resp = await client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "username": username_for(email), "password": PASSWORD},
+    )
     assert resp.status_code == 201, resp.text
 
 

@@ -269,3 +269,12 @@ msgstr "Tu contraseña actual no es correcta."
 
 msgid "sane.error.no_password"
 msgstr "Tu cuenta inicia sesión sin contraseña, así que no hay ninguna que cambiar."
+
+msgid "sane.error.invalid_username"
+msgstr "Un nombre de usuario tiene de {min} a {max} letras, dígitos, puntos, guiones bajos o guiones, y no puede parecerse a user- seguido de 8 letras y dígitos."
+
+msgid "sane.error.username_taken"
+msgstr "Ese nombre de usuario ya está en uso. Elige otro."
+
+msgid "sane.error.username_not_editable"
+msgstr "No puedes cambiar tu nombre de usuario aquí."

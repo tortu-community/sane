@@ -5,6 +5,7 @@ from __future__ import annotations
 from httpx import AsyncClient
 
 from sane_core.content.models import Media, Post, PostStatus, Tag
+from tests.usernames import username_for
 
 EMAIL = "writer@example.com"
 PASSWORD = "correct-horse-battery-staple"
@@ -12,7 +13,8 @@ PASSWORD = "correct-horse-battery-staple"
 
 async def _register(client: AsyncClient) -> None:
     response = await client.post(
-        "/api/v1/auth/register", json={"email": EMAIL, "password": PASSWORD}
+        "/api/v1/auth/register",
+        json={"email": EMAIL, "username": username_for(EMAIL), "password": PASSWORD},
     )
     assert response.status_code == 201
 
@@ -108,7 +110,7 @@ async def test_list_posts_returns_only_owners(client: AsyncClient) -> None:
     client.cookies.clear()
     await client.post(
         "/api/v1/auth/register",
-        json={"email": "other@example.com", "password": PASSWORD},
+        json={"email": "other@example.com", "username": "other", "password": PASSWORD},
     )
     response = await client.get("/api/v1/sane/content")
     assert response.status_code == 200

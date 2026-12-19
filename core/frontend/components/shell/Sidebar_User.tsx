@@ -8,6 +8,7 @@ import { Avatar } from "@tortu-ai/sane-ui/ui/avatar";
 import { signOut } from "@/lib/auth/sign-out";
 import { useAuthStore } from "@/lib/stores/auth";
 import { useActiveModule } from "@/lib/hooks/Use_Active_Module";
+import { userLabel } from "@/lib/users/label";
 
 /**
  * User identity pinned at the bottom of the sidebar.
@@ -34,13 +35,14 @@ export function SidebarUser() {
         <Avatar
           src={user.picture_small_url}
           name={user.display_name}
+          username={user.username}
           email={user.email}
           seed={user.id}
           alt=""
           size={30}
         />
         <div className="min-w-0">
-          <div className="truncate text-xs font-medium">{user.email}</div>
+          <div className="truncate text-xs font-medium">{userLabel(user)}</div>
         </div>
       </Link>
       <button
