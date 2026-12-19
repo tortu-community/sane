@@ -48,13 +48,14 @@ reviewed like any other change. See the git log and
 Each squash commit's title starts with the next `YY.RN.CN` number (see
 [CONTRIBUTING](../CONTRIBUTING.md#pull-requests)). A number is taken when a
 pull request is opened, so pull requests can merge out of number order;
-that is expected and not listed here. Two slips are already in `main`, and
+that is expected and not listed here. Three slips are already in `main`, and
 history is not rewritten to fix them, so they stay as they are:
 
 | Number | What happened |
 |--------|---------------|
 | `26.00.222` | Never used. `main` goes from `26.00.221` to `26.00.223`. |
 | `26.00.287` | Used twice: `d8f6f9c` "docs: point Bugout and Stax links at tortu-ai" (#76, 7 December) and `acd566d` "chore: name tortu-community/sane, Sane's new home" (#77, 8 December). Name either one by its commit hash or pull request number. |
+| `26.00.306` | Used twice: `25ce87a` "feat: make AI opt-in, with a local model server as a choice" (#96, 18 December) and `61f591a` "feat(auth): every account has a username, shown in place of the email" (#97, 18 December). Both pull requests took the number while open; #98 (`26.00.307`) merged between them. Name either one by its commit hash or pull request number. |
 
 The sequence carries on from the highest number used, so no later commit
-reuses either of these.
+reuses any of these.
