@@ -1,12 +1,12 @@
 # sane.build
 
 The public page for Sane: what it is, with links to the code and the live
-demo. One static HTML page and a stylesheet; no build step, no scripts, no
+demo, plus a how-to for running AI locally. Static HTML pages and one stylesheet; no build step, no scripts, no
 outside requests (fonts are the visitor's own system fonts).
 
 | file | what it is |
 |------|------------|
-| `public/` | the site: `index.html`, `styles.css`, `404.html`, logo images |
+| `public/` | the site: `index.html`, `local-ai/index.html` (how to run a model on your own computer; `sane init` links to it), `styles.css`, `404.html`, logo images |
 | `nginx.conf` | static nginx config, with the same security headers as Traefik |
 | `compose.yml` | how Blackbird serves it: nginx behind Traefik at `sane.build` |
 

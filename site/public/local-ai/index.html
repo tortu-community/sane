@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Run AI on your own computer · Sane</title>
+  <meta name="description" content="How to set up a local AI model for Sane: check whether your computer can run one, pick a free model server, and connect it. Your prompts stay on your machine.">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:title" content="Run AI on your own computer · Sane">
+  <meta property="og:description" content="Check your computer, pick a free model server, connect Sane. Your prompts stay on your machine.">
+  <meta property="og:url" content="https://sane.build/local-ai/">
+  <meta property="og:type" content="article">
+  <meta property="og:image" content="https://sane.build/img/sane-light.png">
+  <link rel="canonical" href="https://sane.build/local-ai/">
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="/" aria-label="Sane home">
+        <picture>
+          <source srcset="/img/sane-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="/img/sane-light.png" alt="" width="36" height="36">
+        </picture>
+        <span>Sane</span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="#check">Check your computer</a></li>
+          <li><a href="#servers">Pick a server</a></li>
+          <li><a href="#connect">Connect Sane</a></li>
+          <li><a href="https://github.com/tortu-community/sane">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap narrow">
+        <p class="eyebrow">Local AI &middot; a how-to</p>
+        <h1 id="hero-title">Run AI on your own computer.</h1>
+        <p class="lead">
+          Sane works fully without AI, and a new app has none. If you want its AI
+          features, a model running on your own computer is free, and your prompts
+          never leave it.
+        </p>
+        <p>
+          It takes three steps: check that your computer can run a model, install a
+          free model server, and point Sane at it. Sane is model-agnostic, so you can
+          switch to Anthropic or OpenAI later, or back again, with one setting.
+        </p>
+      </div>
+    </section>
+
+    <section id="check" class="band" aria-labelledby="check-title">
+      <div class="wrap narrow">
+        <h2 id="check-title">1. Check your computer</h2>
+        <p>
+          What decides it is memory: your graphics card's memory, or on an Apple
+          Silicon Mac the shared memory. Models come in sizes counted in billions of
+          parameters ("8B" is eight billion). The usual download is squeezed to 4 bits,
+          which needs roughly:
+        </p>
+        <ul class="points" role="list">
+          <li><strong>A 3B model:</strong> about 2 GB of memory.</li>
+          <li><strong>An 8B model:</strong> about 5 GB.</li>
+          <li><strong>A 14B model:</strong> about 9 GB.</li>
+          <li><strong>A 70B model:</strong> about 42 GB, which is a big workstation.</li>
+        </ul>
+        <p>
+          Leave room for your operating system and other apps, and a little more for
+          long conversations. 8 GB of graphics or shared memory runs a small model
+          comfortably; Ollama recommends that much for its starter model. Without
+          enough, a server falls back to ordinary memory, which works but is slower.
+          (The rule of thumb is billions of parameters &times; bits &divide; 8 &times; 1.2,
+          from <a href="https://modal.com/blog/how-much-vram-need-inference">Modal's guide to model memory</a>.)
+        </p>
+        <p>Two free tools check for you:</p>
+        <ul class="cards two" role="list">
+          <li>
+            <h3><a href="https://huggingface.co/settings/hardware">Hugging Face hardware compatibility</a></h3>
+            <p>Tell Hugging Face your graphics card or Mac chip once. Model pages then show which sizes will fit, and you can filter models by your hardware.</p>
+            <p class="meta">Free web feature. <a href="https://huggingface.co/docs/hub/hardware">How it works</a></p>
+          </li>
+          <li>
+            <h3><a href="https://github.com/AlexsJones/llmfit">llmfit</a></h3>
+            <p>Reads your processor, memory and graphics card, then ranks which open models will fit and how fast they'll run. Mac, Windows and Linux.</p>
+            <p class="meta">Open source, MIT. Try it with <code>uvx llmfit</code></p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="servers" aria-labelledby="servers-title">
+      <div class="wrap">
+        <h2 id="servers-title">2. Pick a model server</h2>
+        <p class="lead">
+          A model server downloads models and answers requests from apps like Sane.
+          Each of these speaks the same OpenAI-compatible language Sane uses. If you're
+          not sure, start with Ollama or LM Studio.
+        </p>
+        <ul class="cards two" role="list">
+          <li>
+            <h3><a href="https://ollama.com">Ollama</a></h3>
+            <p>A small app that runs in the background. Install it from <a href="https://ollama.com/download">ollama.com/download</a>, then get a first model with <code>ollama pull llama3.2</code>.</p>
+            <p class="meta">Mac, Windows, Linux &middot; open source, MIT &middot; address <code>http://localhost:11434/v1</code></p>
+          </li>
+          <li>
+            <h3><a href="https://lmstudio.ai">LM Studio</a></h3>
+            <p>A desktop app with a model browser, if you'd rather click than type. Download a model in the app, then turn on <strong>Start server</strong> in its Developer tab.</p>
+            <p class="meta">Apple Silicon Macs, Windows, Linux &middot; free, but not open source &middot; address <code>http://localhost:1234/v1</code></p>
+          </li>
+          <li>
+            <h3><a href="https://jan.ai">Jan</a></h3>
+            <p>An open-source desktop chat app. Download a model in the app, then open <strong>Settings &rsaquo; Local API Server</strong> and click <strong>Start Server</strong>.</p>
+            <p class="meta">Mac, Windows, Linux &middot; open source, Apache-2.0 &middot; address <code>http://127.0.0.1:1337/v1</code></p>
+          </li>
+          <li>
+            <h3><a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a></h3>
+            <p>The engine underneath many of the others, for people comfortable in a terminal. Its <code>llama-server</code> serves a model; set the port yourself with <code>--port</code>.</p>
+            <p class="meta">Mac, Windows, Linux &middot; open source, MIT &middot; address <code>http://localhost:&lt;port&gt;/v1</code></p>
+          </li>
+          <li>
+            <h3><a href="https://localai.io">LocalAI</a></h3>
+            <p>A server for a home lab or a spare machine on your network, with a web screen for adding models. Runs well in Docker.</p>
+            <p class="meta">Linux, Apple Silicon Macs, Docker &middot; open source, MIT &middot; address <code>http://localhost:8080/v1</code></p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="connect" class="band" aria-labelledby="connect-title">
+      <div class="wrap narrow">
+        <h2 id="connect-title">3. Connect Sane</h2>
+        <p>
+          When <code>sane init</code> asks about AI features, choose <strong>2</strong>
+          (a model you run yourself) and give it the server's address and the model's
+          name. Or in one line:
+        </p>
+<pre><code>sane init my-app --ai local --ai-url http://localhost:11434/v1 --ai-model llama3.2</code></pre>
+        <p>For an app you already have, set these in its <code>.env</code>, and make sure it depends on <code>sane-core[ai]</code>:</p>
+<pre><code>SANE_MODEL_PROVIDER=local
+SANE_LOCAL_MODEL_URL=http://localhost:11434/v1
+SANE_MODEL_NAME=llama3.2</code></pre>
+        <ul class="points" role="list">
+          <li><strong>Sane in Docker, model server on the same computer:</strong> use <code>host.docker.internal</code> instead of <code>localhost</code> in the address.</li>
+          <li><strong>A server on another machine:</strong> use that machine's address on your network. Most local servers need no key; if you set one, put it in <code>SANE_LOCAL_MODEL_KEY</code>.</li>
+          <li><strong>Want a cloud model instead?</strong> Choose Anthropic or OpenAI at <code>sane init</code>. Both need an API key, and each request is billed per token.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <p>Sane is open source under the Apache-2.0 licence. Made by <a href="https://tortu.ai/">Tortu</a>. The tools above belong to their makers; thank you to each of them.</p>
+      <p><a href="/">sane.build</a> &middot; <a href="https://github.com/tortu-community/sane">GitHub</a></p>
+    </div>
+  </footer>
+</body>
+</html>
